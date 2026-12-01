@@ -88,7 +88,7 @@ GPS 卫星 → LC76G → UART@115200 → TinyGPSPlus → BLE notify → RaceChro
 <p><b>为什么改用微雪两件套</b>（对旧方案 ASL ESP32-CAN-X2 + SkyTraq 扩展板）：</p>
 <table>
 <tr><th>维度</th><th>旧方案（ASL 两板）</th><th>新方案（微雪两件套）</th></tr>
-<tr><td>采购</td><td>Autosport Labs 海购，运费+关税+周期不可控</td><td class="fix">微雪国内现货，¥158 两件包邮</td></tr>
+<tr><td>采购</td><td>Autosport Labs 海购，运费+关税+周期不可控</td><td class="fix">微雪国内现货，¥205 两件（ESP32-S3 ¥119 + LC76G ¥86）</td></tr>
 <tr><td>GPS 接线</td><td>扩展板间杜邦线跳线，TX/RX 方向旧方案还接反了</td><td class="fix">SH1.0 板对板直插，零接线</td></tr>
 <tr><td>GPS 协议</td><td>SkyTraq 私有二进制，9600 起步要"唱双频"切波特率</td><td class="fix">标准 NMEA @115200，两条 PAIR 命令完成全部配置</td></tr>
 <tr><td>GPS 更新率</td><td>50 Hz（过剩）</td><td>10 Hz（LC76G 上限，RaceChrono 完全够用）</td></tr>

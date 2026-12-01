@@ -12,8 +12,8 @@
 
 | 物品 | 数量 | 说明 | 参考价 |
 |---|---|---|---|
-| [微雪 ESP32-S3-RS485-CAN 开发板](https://www.waveshare.net/wiki/ESP32-S3-RS485-CAN)（WiFi/BLE 版） | 1 | 主控，板载隔离 CAN 收发器 + USB-C | ¥79 |
-| [微雪 LC76G GPS 模块](https://www.waveshare.net/wiki/LC76G_GPS_Module) | 1 | SH1.0-4P 直插主板，无需接线 | ¥79 |
+| [微雪 ESP32-S3-RS485-CAN 开发板](https://www.waveshare.net/wiki/ESP32-S3-RS485-CAN)（WiFi/BLE 版） | 1 | 主控，板载隔离 CAN 收发器 + USB-C | ¥119 |
+| [微雪 LC76G GPS 模块](https://www.waveshare.net/wiki/LC76G_GPS_Module) | 1 | SH1.0-4P 直插主板，无需接线 | ¥86 |
 | ASC 延长线（GR86/BRZ 16P JST 对插线） | 1 | 你已备好（带香蕉插头那条即可） | — |
 | USB-C 数据线 | 1 | 烧录/台架供电 | — |
 | 杜邦线或散线 4 根 | 4 | 延长线香蕉头 → 板上螺丝端子 | — |
