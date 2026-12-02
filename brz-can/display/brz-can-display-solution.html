@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BRZ CAN 可视化与报警头方案 · 分板有线版</title>
+<style>
+  :root{
+    --bg:#0d1117; --bg2:#161b22; --panel:#1c2230; --line:#2d333b;
+    --txt:#d6deeb; --dim:#8b98a9; --acc:#58a6ff; --acc2:#3fb950; --warn:#e3b341; --bad:#f85149;
+    --code:#0a0e14;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+  a{color:var(--acc);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{display:flex;max-width:1280px;margin:0 auto}
+  nav{position:sticky;top:0;align-self:flex-start;width:250px;flex-shrink:0;height:100vh;overflow-y:auto;padding:24px 16px;border-right:1px solid var(--line);font-size:.85rem}
+  nav h3{color:var(--dim);font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;margin:18px 0 6px}
+  nav a{display:block;color:var(--dim);padding:4px 8px;border-radius:6px}
+  nav a:hover{background:var(--bg2);color:var(--txt);text-decoration:none}
+  main{flex:1;min-width:0;padding:32px 40px 120px}
+  h1{font-size:1.9rem;margin:.2em 0}
+  h2{font-size:1.45rem;margin-top:2.2em;padding-top:.6em;border-top:1px solid var(--line)}
+  h3{font-size:1.1rem;margin-top:1.6em}
+  .sub{color:var(--dim);margin-bottom:2em}
+  .tag{display:inline-block;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:2px 12px;font-size:.8rem;color:var(--acc);margin-right:8px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:16px 0}
+  .ok{border-left:4px solid var(--acc2)}
+  .warn{border-left:4px solid var(--warn)}
+  .bad{border-left:4px solid var(--bad)}
+  .info{border-left:4px solid var(--acc)}
+  code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.92rem}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:var(--bg2);color:var(--acc)}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  .fix{color:var(--acc2);font-weight:600}
+  .step{counter-increment:step}
+  .step::before{content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#0d1117;font-weight:700;font-size:.9rem;margin-right:10px}
+  ol.steps{list-style:none;counter-reset:step;padding-left:0}
+  ol.steps>li{margin:14px 0;padding-left:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}nav{display:none}}
+  .arrow{color:var(--acc2)}
+  small{color:var(--dim)}
+  .kbd{background:#2d333b;border-radius:4px;padding:1px 7px;font-size:.85em;border:1px solid #444c56}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <h3>章节</h3>
+  <a href="#s1">1 · 方案总览</a>
+  <a href="#s2">2 · 架构定案（有线分板）</a>
+  <a href="#s3">3 · 屏幕选型</a>
+  <a href="#s4">4 · 报警功能设计</a>
+  <a href="#s5">5 · 供电方案</a>
+  <a href="#s6">6 · 车内走线设计</a>
+  <a href="#s7">7 · 安装位置</a>
+  <a href="#s8">8 · 外壳与 3D 打印</a>
+  <a href="#s9">9 · GNSS 与外壳材料</a>
+  <a href="#s10">10 · 耐高温</a>
+  <a href="#s11">11 · 声音方案</a>
+  <a href="#s12">12 · BOM 汇总</a>
+  <a href="#s13">13 · 待核实清单</a>
+  <a href="#s14">14 · 开发路线</a>
+  <h3>相关</h3>
+  <a href="../docs/brz-can-solution.html">主方案书（CAN Pulse）</a>
+  <a href="../../index.html">brz-diy 门户</a>
+</nav>
+<main>
+
+<h1>BRZ CAN 可视化与报警头方案</h1>
+<p class="sub">
+<span class="tag">Waveshare ESP32-S3-Touch-LCD-1.46B</span>
+<span class="tag">UART 有线主从</span>
+<span class="tag">MAX98357 外放</span>
+<span class="tag">GR86 / BRZ ZD8</span><br>
+版本 v1.0 · 2026-12-02 定案 · brz-can 子项目（姊妹方案：<a href="../docs/brz-can-solution.html">brz-can 主方案书</a>）
+</p>
+
+<!-- ============ 1 ============ -->
+<h2 id="s1">1 · 方案总览</h2>
+<p><b>目标</b>：把 brz-can 解码出的车辆数据（转速 / 水温 / 机油温 / 车速 / 挡位 / G 值…）做成一块<b>车内独立圆屏仪表</b>，并带<b>声光报警</b>（水温 / 油温超限、CAN 掉线等），解决「赛道上看不了中控、手机 RaceChrono 只在录像时看」的问题。</p>
+<div class="panel info">
+<b>一句话数据流</b>：车辆 CAN → 主板 brz-can（监听+解码）→ UART 有线（4 芯）→ 屏板 1.46B（自绘仪表 UI + 喇叭报警）；<br>
+报警<b>决策</b>在主板（不依赖屏板存活），屏板只负责渲染与发声。
+</div>
+<div class="panel ok">
+<b>已定案结论速览</b>：有线分板（不搞无线/不共享算力）· 屏选微雪 1.46B ¥149.48 · 报警逻辑跑主板 · 取电走 ACC+宽压 DC-DC · 走线沿 A 柱/胶条 · 安装位首选前挡下沿 · 外壳 PETG/ABS 自打印 · GNSS 留主板可外接有源天线 · 外放主案 MAX98357 3W。
+</div>
+
+<!-- ============ 2 ============ -->
+<h2 id="s2">2 · 架构定案：有线分板（UART 主从）</h2>
+<h3>2.1 为什么是「分板 + 有线」</h3>
+<table>
+<tr><th>候选</th><th>结论</th><th>理由</th></tr>
+<tr><td>裸屏直挂主板（GC9A01+蜂鸣器吃主板 GPIO）</td><td>放弃</td><td>主板 GPIO 预算已被 CAN/GPS/机油传感器吃紧；LVGL 渲染与 CAN/GPS/BLE 任务抢同一颗 S3 的算力与内存，动主固件核心</td></tr>
+<tr><td>无线（ESP-NOW / BLE）连屏</td><td>放弃</td><td>报警链路多一跳故障源；2.4G 在赛道环境（对讲机/手机热点/其他车）易受扰；省的只是一根线</td></tr>
+<tr><td><b>UART 有线主从（定案）</b></td><td class="fix">✅</td><td>两块 ESP32 之间不存在共享内存总线，「共用算力」的唯一直接形态就是 UART 主从；4 芯线（5V/GND/TX/RX）与屏供电顺一根线解决；故障域隔离——<b>屏板死机只丢显示，遥测/RaceChrono 照常跑</b></td></tr>
+</table>
+<h3>2.2 拓扑与接线</h3>
+<pre>车辆 CAN(ASC 口) ──> [主板 brz-can ESP32-S3] ──UART(460800+, 3.3V TTL)──> [屏板 1.46B]
+        12V ACC ──────┘  │                                    │
+                       LC76G(GPS)                          板载喇叭 / MAX98357
+                             └── 4 芯线同时供电：5V / GND / TX / RX（主板 → 屏板）</pre>
+<ul>
+<li>主板侧用空闲 UART（候选 GPIO17/18，<b>装前对照排针丝印复核</b>；GPIO15/16=CAN、GPIO1/2=GPS、GPIO43/44=USB 调试不可占用）。</li>
+<li>3.3V TTL 直连，无需电平转换（两板同为 3.3V 逻辑）。</li>
+<li>遥测量级仅 KB/s，460800 波特余量充足；保留 115200 起步调试模式。</li>
+</ul>
+<h3>2.3 UART 帧协议（草案 v0）</h3>
+<table>
+<tr><th>字段</th><th>长度</th><th>说明</th></tr>
+<tr><td>帧头</td><td>2B</td><td><code>0xAA 0x55</code></td></tr>
+<tr><td>type</td><td>1B</td><td><code>0x01</code> 遥测包（10–20Hz）/ <code>0x02</code> 报警事件 / <code>0x03</code> 心跳（1Hz）</td></tr>
+<tr><td>len</td><td>1B</td><td>payload 长度</td></tr>
+<tr><td>payload</td><td>nB</td><td>遥测：转速 u16 / 车速 u16 / 水温 i16 / 油温 i16 / 挡位 u8 / 油门 u8 / 制动压力 u16 / CAN 心跳年龄 ms u16；事件：报警 ID u8 + 级别 u8 + 当前值 i16</td></tr>
+<tr><td>CRC8</td><td>1B</td><td>帧头至 payload</td></tr>
+</table>
+<div class="panel warn">协议首版按此落地，两端固件都留 <code>PROTOCOL_VERSION</code> 字节；字段增删以「追加不重排」为原则，避免两端版本漂移互咬。</div>
+
+<!-- ============ 3 ============ -->
+<h2 id="s3">3 · 屏幕选型</h2>
+<h3>3.1 需求 → 命中</h3>
+<p>硬需求：圆屏 / 发声（板载喇叭）/ 亮度可调；软需求：存储（记录报警日志）、触摸（菜单切换页面）。</p>
+<table>
+<tr><th>型号</th><th>屏</th><th>发声</th><th>存储</th><th>调光</th><th>参考价</th><th>判定</th></tr>
+<tr><td><b>微雪 ESP32-S3-Touch-LCD-1.46B（带盖板）</b></td><td>1.46" 圆触 412×412 IPS</td><td class="fix">✅ 板载编解码+喇叭+麦克风</td><td>✅ MicroSD</td><td>✅ PWM（官方 demo 自带亮度滑条实证）</td><td>¥149.48</td><td class="fix">✅ 主推</td></tr>
+<tr><td>微雪 ESP32-S3-LCD-1.85C</td><td>1.85" 圆触 360×360</td><td>✅ 贴片喇叭</td><td>✅</td><td>✅</td><td>¥199.98（<a href="https://www.iceasy.com/">爱易派</a>原厂 ¥189.2）</td><td>要更大字号选它</td></tr>
+<tr><td>微雪 ESP32-S3-LCD-1.85C-BOX</td><td>同上</td><td class="fix">✅ 音箱腔体，外放高一档</td><td>✅</td><td>✅</td><td>约 ¥250（下单页为准）</td><td>怕噪音不够直选这个</td></tr>
+<tr><td>微雪 ESP32-S3-Touch-LCD-1.28</td><td>1.28" 圆触 240×240 GC9A01</td><td>❌ 需自焊蜂鸣器（GPIO4/5 预留 MOS 触点）</td><td>❌</td><td>✅（BL=GPIO2）</td><td>¥119.18</td><td>预算款</td></tr>
+</table>
+<p><b>排除项</b>：AMOLED 圆屏系（1.32/1.43/1.75/1.8）——常亮仪表烧屏风险 + 仅麦克风无外放；DualEye-1.28 双屏——过度设计。</p>
+<div class="panel info"><b>购买备注</b>：斑梨 SpotPear 是该 1.46 系列代工厂（同硬件 SKU 020504600000，约 ¥114.9）；微雪官方资料齐全：<a href="https://docs.waveshare.net/ESP32-S3-Touch-LCD-1.46/">文档中心</a>（Arduino 页含官方 demo、<a href="https://www.waveshare.net/w/upload/b/bf/ESP32-S3-Touch-LCD-1.46.pdf">原理图 PDF</a>、结构图纸 RAR 可直接建模）。Arduino 环境约束：esp32 板包 3.0.2–3.1.1、LVGL 8.3.10 离线装、音频库 ESP32-audioI2S v2.0.0。</div>
+
+<!-- ============ 4 ============ -->
+<h2 id="s4">4 · 报警功能设计</h2>
+<h3>4.1 报警源（全部来自主板已有帧缓存，零新增硬件）</h3>
+<table>
+<tr><th>报警</th><th>数据源</th><th>Warn（黄屏+两短鸣）</th><th>Crit（红闪+急促连鸣）</th></tr>
+<tr><td>水温过高</td><td>CAN 0x345（E-40℃）</td><td>≥105℃</td><td>≥115℃</td></tr>
+<tr><td>机油温度过高</td><td>CAN 0x345（D-40℃）</td><td>≥130℃</td><td>≥140℃</td></tr>
+<tr><td>CAN 掉线</td><td>帧缓存最后帧年龄</td><td>&gt;500ms</td><td>&gt;2s（持续红条常驻）</td></tr>
+<tr><td>GPS 掉线</td><td>LC76G 心跳年龄</td><td>&gt;2s</td><td>—</td></tr>
+<tr><td>换挡提示灯（可选）</td><td>0x40 转速</td><td colspan="2">按自定义换挡点逐段点亮 WS2812 灯环（非报警，纯提示）</td></tr>
+</table>
+<div class="panel warn">阈值为 FA24 常用赛道经验值初版，<b>上车实测后调</b>；所有阈值集中在 <code>alarm_config.h</code>，支持屏上菜单微调（触摸）。</div>
+<h3>4.2 状态机（带回滞，防阈值抖动反复触发）</h3>
+<pre>NORMAL ──值≥Warn阈值──> WARN ──值≥Crit阈值──> CRIT
+  ▲                      │≥2s 低于(Warn-3℃)回滞    │<2s 低于(Crit-5℃)→WARN
+  └──────────────────────┴──────────────────────────┘
+CRIT 恢复必须经过 WARN（不许直接跳回 NORMAL），掉线类用持续时间而非温度。</pre>
+<ul>
+<li>报警<b>决策</b>跑主板（新模块 <code>alarm.h/.cpp</code>，FreeRTOS 任务，输入=帧缓存快照）；主板通过 UART 事件帧推送报警状态，屏板只渲染。</li>
+<li><b>声音为主通道</b>（赛道噪音大、不可能盯屏），灯光/屏色为辅。</li>
+<li>主板掉线时屏板本 地 watchdog：3s 无心跳 → 屏幕黄框「LINK LOST」+ 蜂鸣，避免"安静地假死"。</li>
+</ul>
+
+<!-- ============ 5 ============ -->
+<h2 id="s5">5 · 供电方案</h2>
+<ol class="steps">
+<li class="step">取电点：保险丝盒 <b>ACC 位</b>（或点烟器后级）——钥匙 ON 通电、拔钥匙断电，与主板取电逻辑一致。</li>
+<li class="step">宽压 <b>DC-DC 模块 9-36V→5V/3A</b>（¥10 级）：冷启动电压跌到 6-8V 也稳；主板端子本可直吃 7-36V，DC-DC 主要为屏板分支提供干净 5V。</li>
+<li class="step"><b>电源只在主板一侧取</b>：一根 4 芯线（5V/GND/TX/RX）从主板拉到屏板，屏板由主板顺线供电（两板合计 &lt;1A，余量足），共地天然解决。</li>
+<li class="step">1.46B 的锂电池座<b>不装电池</b>：车内高温+长期浮充是鼓包套餐；ACC 断电即关机，上电 1–2 秒完成启动，无断电数据丢失顾虑（报警是实时功能，非记录功能）。</li>
+</ol>
+<div class="panel bad"><b>红线</b>：禁止屏板单独再接第二路电源形成双源并联；USB 与 12V 不允许同时给主板供电（与主方案书 §12 一致）。</div>
+
+<!-- ============ 6 ============ -->
+<h2 id="s6">6 · 车内走线设计</h2>
+<p class="sub">（本节自主方案书 §10 迁入——车内可见走线全部源于本可视化方案，统一在此维护）</p>
+<ol class="steps">
+<li class="step">全车走线分两段：<b>段①</b> 12V ACC（保险丝盒 → 副驾手套箱后主板位）；<b>段②</b> 4 芯屏线（主板位 → 屏安装位，前挡下沿或出风口）。</li>
+<li class="step">段①沿 A 柱/门框胶条隐藏，避免踩踏与拉动；进入手套箱后区域用魔术贴固定主板。</li>
+<li class="step">段②沿仪表台与挡风玻璃下沿的缝隙穿行（多数车打开密封条可塞入），到屏位留 5cm 余量做插拔检修。</li>
+<li class="step">所有线束用绒布胶带缠绕（防异响），扎带固定点间距 ≤15cm；接头避开金属锐边。</li>
+<li class="step">GPS（主板侧）：模块贴仪表台靠挡风处，天线面朝外；若外接有源天线则天线贴前挡下沿玻璃内侧，同轴细线顺段②走线（见 §9）。</li>
+</ol>
+
+<!-- ============ 7 ============ -->
+<h2 id="s7">7 · 安装位置（BRZ）</h2>
+<table>
+<tr><th>优先级</th><th>位置</th><th>优点</th><th>代价</th></tr>
+<tr><td class="fix">① 首选</td><td>前挡下沿仪表台上端（靠里侧）</td><td>视线好 + GNSS 天空视角好，双赢</td><td>夏季可能吃直晒（§10 对策）</td></tr>
+<tr><td>②</td><td>空调出风口（通用风口夹具）</td><td>固定稳、朝脸、避开直晒</td><td>GNSS 靠主板侧天线，视装位而定</td></tr>
+<tr><td>③</td><td>仪表台上平面</td><td>最近手</td><td>暴晒最狠，最后选</td></tr>
+</table>
+<p>避雷：排挡前平面（仰角差，行车看不清）。</p>
+
+<!-- ============ 8 ============ -->
+<h2 id="s8">8 · 外壳与 3D 打印</h2>
+<ul>
+<li>微雪<b>无车用壳</b>，但给了全部自制条件：官方<a href="https://docs.waveshare.net/ESP32-S3-Touch-LCD-1.46/Resources-And-Documents/">结构图纸 RAR（带/不带盖板两版）</a>可直接导入建模，尺寸不用自己量。</li>
+<li>现成社区件：<a href="https://www.printables.com/model/1695589-goober-esp32-146-waveshare-case/files">Printables「Goober」1.46 桌面壳</a>（可改造出风口爪/挡风底座）、<a href="https://github.com/redaphid/waveshare-round-stand">redaphid 圆屏支架</a>（GitHub）。</li>
+<li>车载专用壳 = 自建模打印，打印店代打几十元；关键三要素：屏窗开孔公差 ±0.2mm、背面走线槽（4 芯线出口）、散热缝（§10）。</li>
+</ul>
+<div class="panel bad"><b>材料红线：禁 PLA</b>——车内 60°C 即软化变形；用 <b>PETG / ABS / 尼龙</b>（PETG 性价比首选）。</div>
+
+<!-- ============ 9 ============ -->
+<h2 id="s9">9 · GNSS 与外壳材料</h2>
+<ul>
+<li><b>外壳只能塑料</b>：GNSS 是 1.575GHz，金属壳=法拉第笼直接屏蔽报废；塑料壳穿透无压力（市售 GPS 追踪器全塑料壳）。</li>
+<li>GNSS 装屏背面：可行（PCB+屏衰减可接受），但会把 GNSS 与屏壳耦合（换壳动天线），<b>不推</b>。</li>
+<li><b>更优解（定案）</b>：GNSS 留主板不动，若 LC76G 带 IPEX 座则外接<b>有源天线</b>，天线贴前挡下沿玻璃内侧——同轴细线随便走，信号最优且解耦（待核实清单 §13）。</li>
+</ul>
+
+<!-- ============ 10 ============ -->
+<h2 id="s10">10 · 耐高温</h2>
+<div class="panel warn">板子为商业级（约 -20~70°C），前挡下直晒位夏季可达 80–90°C——长期直晒会加速屏幕老化、亮度衰减。</div>
+<ul>
+<li>对策一：安装位避开直晒（出风口位最稳；前挡位选靠里侧）。</li>
+<li>对策二：壳内留散热缝，屏线出口即散热口。</li>
+<li>冬天冷启动无压力；车内驻暴晒场景（锁车暴晒）设备本就断电，无风险。</li>
+</ul>
+
+<!-- ============ 11 ============ -->
+<h2 id="s11">11 · 声音方案</h2>
+<table>
+<tr><th>层级</th><th>方案</th><th>说明</th></tr>
+<tr><td>基础</td><td>1.46B 板载喇叭</td><td>贴片喇叭 ~0.5-1W，近距离提示够用；1.85C-BOX 的音箱腔体外放高一档</td></tr>
+<tr><td class="fix">主案</td><td><b>主板 I2S → MAX98357A（¥10-15）→ 3W 全频喇叭（¥10）</b></td><td>报警音由<b>主板</b>合成（决策端与发声端同体，屏板死了照样响）；喇叭装驾驶位出风口/仪表下朝脸</td></tr>
+<tr><td>否决</td><td>蓝牙进原车机</td><td>延迟 100–300ms，报警不能等</td></tr>
+</table>
+<p>报警音设计：Warn=2kHz 两短鸣；Crit=2.4kHz 急促连鸣 + 屏幕红闪；音量菜单可调（PWM/I2S 增益）。</p>
+
+<!-- ============ 12 ============ -->
+<h2 id="s12">12 · BOM 汇总</h2>
+<table>
+<tr><th>物品</th><th>参考价</th><th>备注</th></tr>
+<tr><td>微雪 ESP32-S3-Touch-LCD-1.46B</td><td>¥149.48</td><td>屏板主控（斑梨同硬件 ¥114.9）</td></tr>
+<tr><td>宽压 DC-DC 9-36V→5V/3A</td><td>~¥10</td><td>保险丝盒 ACC 取电</td></tr>
+<tr><td>MAX98357A I2S 功放模块</td><td>~¥12</td><td>主板侧，接 3W 喇叭</td></tr>
+<tr><td>3W 全频喇叭（4Ω/8Ω）</td><td>~¥10</td><td>驾驶位出风口朝脸</td></tr>
+<tr><td>4 芯线 + 端子 + 绒布胶带 + 扎带</td><td>~¥15</td><td>段②屏线与固定</td></tr>
+<tr><td>PETG 3D 打印壳（代打）</td><td>~¥30-60</td><td>或改 Goober 社区件</td></tr>
+<tr><td>GPS 有源天线（IPEX，若可接）</td><td>~¥15</td><td>待核实 §13</td></tr>
+<tr><td><b>合计</b></td><td><b>~¥240–270</b></td><td>不含已购主板</td></tr>
+</table>
+
+<!-- ============ 13 ============ -->
+<h2 id="s13">13 · 待核实清单（不挡决策，到手/下单前验证）</h2>
+<table>
+<tr><th>#</th><th>事项</th><th>验证方式</th></tr>
+<tr><td>1</td><td>1.85C-BOX 国内实价</td><td>微雪商城/爱易派下单页</td></tr>
+<tr><td>2</td><td>LC76G 是否带 IPEX 天线座</td><td>查模块原理图或到手目检；有座才走 §9 有源天线方案</td></tr>
+<tr><td>3</td><td>1.46B 板载喇叭有无外接引脚</td><td>对照<a href="https://www.waveshare.net/w/upload/b/bf/ESP32-S3-Touch-LCD-1.46.pdf">原理图 PDF</a>；无则 MAX98357 主案权重更高</td></tr>
+<tr><td>4</td><td>主板可用 UART 引脚（GPIO17/18 候选）</td><td>对照主板排针丝印与已占引脚表</td></tr>
+<tr><td>5</td><td>ASC 口 CAN 帧全链路（主项目 M3 未完成）</td><td>硬件到手后台架验证（主方案书 §7）</td></tr>
+</table>
+
+<!-- ============ 14 ============ -->
+<h2 id="s14">14 · 开发路线</h2>
+<table>
+<tr><th>阶段</th><th>内容</th><th>状态</th></tr>
+<tr><td>D0</td><td>方案定案（本文档）+ 采购 1.46B</td><td class="fix">✅ 文档完成</td></tr>
+<tr><td>D1</td><td>主板侧：<code>alarm.h/.cpp</code> 阈值状态机 + UART 发送帧（协议 §2.3）+ MAX98357 报警音</td><td class="fix">✅ 代码完成（<code>firmware/</code> 外的 brz-can 根目录；host 测试 117+82 绿），烧录验证待硬件</td></tr>
+<tr><td>D2</td><td>屏板侧：点亮 demo（LVGL 圆形仪表盘：转速主环 + 水温/油温/车速/挡位副显）+ UART 收帧渲染</td><td class="fix">✅ 代码完成（<code>firmware/display_head/</code>，编译步骤见该目录 README），烧录验证待硬件</td></tr>
+<tr><td>D3</td><td>联调：报警触发全链路（阈值→事件帧→屏/声）、心跳看门狗、触摸菜单</td><td>待硬件</td></tr>
+<tr><td>D4</td><td>上车：DC-DC 接电、走线（§6）、壳体打印安装、阈值实测调优</td><td>待硬件</td></tr>
+</table>
+<p>固件初版已随本文档落地：主板侧（报警判定 + 蜂鸣 + UART 发送）在仓库 <code>brz-can/</code> 根（<code>telemetry_proto.h</code>、<code>alarm_*</code>、<code>telemetry_link.*</code>、<code>can_decode.h</code>），屏板侧在 <code>firmware/display_head/</code>（<code>display_head.ino</code> + <code>gauge_ui.*</code> + <code>link_rx.*</code>，官方驱动按其 README 从微雪 demo 包拷贝）。协议逻辑与报警状态机在 Mac 侧有单元测试（<code>test/host_test/</code>），烧录验证待硬件到手。</p>
+<p class="sub" style="margin-top:3em">文档版本 v1.1 · 2026-12-02 定案（v1.1 固件初版落地）· 随仓库更新 · 依赖主项目 brz-can（遥测数据源）</p>
+</main>
+</div>
+</body>
+</html>

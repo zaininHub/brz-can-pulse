@@ -67,6 +67,8 @@
   <a href="#s12">12 · 风险与注意事项</a>
   <a href="#s13">13 · 后续路线图</a>
   <a href="#s14">14 · 与 AI 协作指南</a>
+  <h3>姊妹方案</h3>
+  <a href="../display/brz-can-display-solution.html">可视化与报警头方案</a>
 </nav>
 <main>
 
@@ -76,7 +78,7 @@
 <span class="tag">LC76G GPS 10Hz</span>
 <span class="tag">RaceChrono DIY BLE</span>
 <span class="tag">GR86 / BRZ ZD8</span><br>
-版本 v2.1 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-diy）
+版本 v2.2 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-diy）
 </p>
 
 <!-- ============ 1 ============ -->
@@ -318,7 +320,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <li class="step">拔下 ASC 对插头 → 把你的 ASC 延长线对插在中间（车线束 ↔ 延长线 ↔ 延长线另一头回到 ASC 或直接悬空）。</li>
 <li class="step">延长线另一端 4 根香蕉头按 §2.3 压进主板螺丝端子：<b>先目检再万用表复核极性</b>（Pin11 对 GND 12V；ON 态才通电）。</li>
 <li class="step">主板用魔术贴/扎带固定在手套箱后区域；GPS 模块撕胶贴到仪表台靠挡风处，天线面朝外。</li>
-<li class="step">走线沿 A 柱/门框胶条隐藏，避免踩踏与拉动。</li>
+<li class="step">车内走线布置（12V 沿 A 柱/门框胶条隐藏等）已整体迁至姊妹方案 <a href="../display/brz-can-display-solution.html">brz-can-display 方案书 §6</a>——车内可见走线随可视化/报警头子项目统一设计。</li>
 <li class="step">钥匙 ON → 5 秒内板子上电 → 手机 RaceChrono 自动重连 → 试录一圈。</li>
 </ol>
 
@@ -355,6 +357,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <tr><td>M2</td><td>GitHub 公开仓库（zaininHub/brz-diy）+ 文档上线</td><td>本文档 + README 已就绪，待推送</td></tr>
 <tr><td>M3</td><td>上车实测：CAN PID 全通道验证、RaceChrono 圈速计时闭环</td><td>待硬件</td></tr>
 <tr><td>M4（可选）</td><td>WiFi 赛道实时直播（ESP-NOW/UDP 转发）、多车对比、外壳 3D 打印</td><td>想法池</td></tr>
+<tr><td>M5</td><td>车内可视化/报警头（微雪 1.46B，UART 有线分板）——独立子项目 <a href="../display/brz-can-display-solution.html">display/ 方案书 v1.0 已定案</a>，车内走线一并迁入</td><td>方案定案，待硬件</td></tr>
 </table>
 
 <!-- ============ 14 ============ -->
@@ -387,7 +390,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <h3>临时调试开关（需要时 AI 会给你补丁）</h3>
 <p>固件预留了两个低成本调试点：<code>gps_tasks.cpp</code> 的读循环里加一行打印 NMEA 流量、<code>can_tasks.cpp</code> 收帧循环里加一行打印 CAN ID——需要时向 AI 要"调试补丁"，粘贴即可。</p>
 
-<p class="sub" style="margin-top:3em">文档版本 v2.1 · 2026-12-02 更新（新增 §9 视频叠加方案；原 9–13 章顺延为 10–14） · 固件 GPL-3.0 · 方案书随仓库更新</p>
+<p class="sub" style="margin-top:3em">文档版本 v2.2 · 2026-12-02 更新（车内走线设计迁至姊妹方案 display/；路线图新增 M5 可视化/报警头） · 固件 GPL-3.0 · 方案书随仓库更新</p>
 </main>
 </div>
 </body>

@@ -6,7 +6,7 @@
 
 | 子项目 | 内容 | 状态 | 入口 |
 |---|---|---|---|
-| [brz-can/](brz-can/) | CAN + GPS → RaceChrono 圈速遥测（微雪 ESP32-S3-RS485-CAN + LC76G，只听模式固件）；赛道视频叠加=RaceChrono Pro，见方案书 §9 | 固件就绪，待硬件验证 | [方案书 HTML](brz-can/docs/brz-can-solution.html) |
+| [brz-can/](brz-can/) | CAN + GPS → RaceChrono 圈速遥测（微雪 ESP32-S3-RS485-CAN + LC76G，只听模式固件）；赛道视频叠加=RaceChrono Pro，见方案书 §9；车内可视化/报警头子项目 [display/](brz-can/display/)（微雪 1.46B，UART 有线分板，方案定案） | 固件就绪，待硬件验证 | [方案书 HTML](brz-can/docs/brz-can-solution.html) · [display 方案书](brz-can/display/brz-can-display-solution.html) |
 | [brz-auto-fold/](brz-auto-fold/) | 锁车自动收后视镜 + 自动升窗（独立 ESP32-C3 小板，模拟按键触点，一二代通用，不走 CAN） | 方案定稿（M0），待打样 | [方案书 HTML](brz-auto-fold/docs/brz-auto-fold-solution.html) |
 | [brz-audio-soundproof/](brz-audio-soundproof/) | 隔音升级 + 音响三阶段（① 补装原厂仪表台中音 → ② 换门喇叭+四门隔音 → ③ DSP；地板隔音必要性评估） | 方案 v1.3，待实车核验 | [方案书 HTML](brz-audio-soundproof/docs/brz-audio-soundproof-solution.html) |
 | [brz-tune/](brz-tune/) | 整车改装总方案：走街为主+赛道按年计（轮胎→刹车→避震→底盘→动力全路线选件、年检合规对照、赛道日手册、预算三档；灰区方案单列备注区） | 方案书 v1.0 | [方案书 HTML](brz-tune/docs/brz-tune-solution.html) |

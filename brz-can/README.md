@@ -4,6 +4,7 @@
 
 - 本项目是 [can-pulse](https://github.com/DinoLeung/can-pulse)（GPL-3.0）向 **微雪 Waveshare ESP32-S3-RS485-CAN + LC76G GPS 模块** 的移植版。
 - 完整方案书（硬件/软件全流程 + 改动对照）：[docs/brz-can-solution.html](docs/brz-can-solution.html)
+- 车内可视化 / 报警头子项目（微雪 1.46B 圆屏，UART 有线分板）：[display/](display/) · [方案书](display/brz-can-display-solution.html)
 - 新项目方案书（锁车自动收后视镜 + 自动升窗，独立 ESP32-C3 小板）：[../brz-auto-fold/docs/brz-auto-fold-solution.md](../brz-auto-fold/docs/brz-auto-fold-solution.md)
 - RaceChrono PID 配置文件（ZD8 导出，原作提供）：[docs/ZD8.rcz](docs/ZD8.rcz)
 
@@ -88,7 +89,7 @@ ASC 接口（16P JST，对插公头侧的线序）：
 ## 六、上车
 
 1. ASC 延长线对插 ASC 接头（方向盘下方，OBD 左侧；四根线在第三节已接好端子侧）。
-2. 12V 走 A 柱/门缝隐藏到副驾手套箱区域，板子+GPS 模块用魔术贴固定。
+2. 板子+GPS 模块用魔术贴固定在手套箱后区域；车内走线布置统一见 [display/ 方案书 §6](display/brz-can-display-solution.html)。
 3. 钥匙 ON → RaceChrono 自动重连 → 开始记录。
 
 ## 七、排错速查

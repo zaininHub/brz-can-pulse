@@ -97,7 +97,7 @@
   <div class="cards">
     <a class="card" href="#/can">
       <h2>brz-can <span class="badge warn">固件就绪 · 待硬件验证</span></h2>
-      <p>CAN + GPS → BLE → RaceChrono 圈速遥测（微雪 ESP32-S3 + LC76G，只听模式，零焊接）</p>
+      <p>CAN + GPS → BLE → RaceChrono 圈速遥测（微雪 ESP32-S3 + LC76G，只听模式，零焊接）；含车内可视化/报警头子项目 display/</p>
       <span class="go">方案与进度 →</span>
     </a>
     <a class="card" href="#/fold">
@@ -147,12 +147,14 @@
       <li class="done">固件移植完成（Arduino 草图，台架与上车流程齐备）</li>
       <li class="now">阶段 1：买主板 → 台架点亮 + 烧录（nRF Connect 见 BRZ CAN Pulse）</li>
       <li>阶段 2：加 GPS 模块 → RaceChrono 看到定位</li>
-      <li>阶段 3：接 ASC 线上车 → CAN 频道出数（12V 走 A 柱隐藏，钥匙 ON 自动重连）</li>
+      <li>阶段 3：接 ASC 线上车 → CAN 频道出数（钥匙 ON 自动重连）</li>
+      <li>阶段 4：可视化/报警头（display/ 子项目，微雪 1.46B 有线分板）——方案已定案</li>
     </ul>
   </div>
 
   <a class="btn" href="brz-can/docs/brz-can-solution.html">打开完整方案书</a>
-  <div class="meta">源文件：brz-can/docs/brz-can-solution.md · 频道配置：brz-can/docs/ZD8.rcz</div>
+  <a class="btn" href="brz-can/display/brz-can-display-solution.html">可视化/报警头方案书</a>
+  <div class="meta">源文件：brz-can/docs/brz-can-solution.html · 可视化子项目：brz-can/display/ · 频道配置：brz-can/docs/ZD8.rcz</div>
 </section>
 
 <!-- ================= brz-auto-fold ================= -->
