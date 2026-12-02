@@ -61,11 +61,12 @@
   <a href="#s6">6 · 烧录与串口验证</a>
   <a href="#s7">7 · 台架测试手册</a>
   <a href="#s8">8 · RaceChrono 配置</a>
-  <a href="#s9">9 · 上车安装</a>
-  <a href="#s10">10 · 排错手册</a>
-  <a href="#s11">11 · 风险与注意事项</a>
-  <a href="#s12">12 · 后续路线图</a>
-  <a href="#s13">13 · 与 AI 协作指南</a>
+  <a href="#s9">9 · 视频叠加方案（RaceChrono Pro）</a>
+  <a href="#s10">10 · 上车安装</a>
+  <a href="#s11">11 · 排错手册</a>
+  <a href="#s12">12 · 风险与注意事项</a>
+  <a href="#s13">13 · 后续路线图</a>
+  <a href="#s14">14 · 与 AI 协作指南</a>
 </nav>
 <main>
 
@@ -75,12 +76,12 @@
 <span class="tag">LC76G GPS 10Hz</span>
 <span class="tag">RaceChrono DIY BLE</span>
 <span class="tag">GR86 / BRZ ZD8</span><br>
-版本 v2.0 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-can-pulse）
+版本 v2.1 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-diy）
 </p>
 
 <!-- ============ 1 ============ -->
 <h2 id="s1">1 · 项目总览</h2>
-<p><b>目标</b>：在 BRZ 上非侵入地读取车身 CAN 总线 + 高频 GPS，通过 BLE 把两者实时推送给手机上的 RaceChrono，实现圈速计时与数据分析。</p>
+<p><b>目标</b>：在 BRZ 上非侵入地读取车身 CAN 总线 + 高频 GPS，通过 BLE 把两者实时推送给手机上的 RaceChrono，实现圈速计时、数据分析与数据叠加赛道视频（§9）。</p>
 <div class="panel info">
 <b>一句话数据流</b>：CAN 总线(ASC 接口) → 隔离收发器 → TWAI 监听 → 帧缓存 → BLE notify → RaceChrono；
 GPS 卫星 → LC76G → UART@115200 → TinyGPSPlus → BLE notify → RaceChrono。
@@ -194,7 +195,7 @@ Core 0                                    Core 1
 <p>上游 can-pulse 文件级改动清单（<span class="fix">绿</span>=重写，<b>粗体</b>=原样复用，<s>删除</s>=不移植）：</p>
 <table>
 <tr><th>文件</th><th>处置</th><th>说明</th></tr>
-<tr><td>brz-can-pulse.ino（原 main.cpp）</td><td><b>复用</b></td><td>启动序列：initCanBus → initGps → initRaceChronoBle → startCanTasks(core0) → startGpsTasks(core1) → startRaceChronoTasks</td></tr>
+<tr><td>brz-can.ino（原 main.cpp）</td><td><b>复用</b></td><td>启动序列：initCanBus → initGps → initRaceChronoBle → startCanTasks(core0) → startGpsTasks(core1) → startRaceChronoTasks</td></tr>
 <tr><td>can_bus.h / can_bus.cpp</td><td class="fix">重写</td><td>引脚 GPIO15/16；仅保留 CAN1；<b>LISTEN_ONLY</b>；删 MCP2515 CAN2（本板无此芯片）</td></tr>
 <tr><td>gps.h / gps.cpp</td><td class="fix">重写</td><td>SkyTraq 二进制驱动 → LC76G NMEA：115200 直连、<code>$PAIR066,1,1,1,1,1,0</code>（五星座）、<code>$PAIR050,100</code>（10Hz）、校验和运行时计算；VDOP 改挂 <b>GNGSA</b> 第 17 字段</td></tr>
 <tr><td>rc_ble.h</td><td><b>复用+1行</b></td><td>设备名 "CAN Pulse BLE" → "BRZ CAN Pulse"</td></tr>
@@ -202,11 +203,11 @@ Core 0                                    Core 1
 <tr><td>can_tasks.* / can_frame_cache.*</td><td><b>复用</b></td><td>收帧任务与 128 槽最新值缓存，全部未动</td></tr>
 <tr><td>gps_cache.* / gps_helper.* / gps_tasks.*</td><td><b>复用</b></td><td>GPS 缓存与 RaceChrono GPS 编码，全部未动</td></tr>
 <tr><td>sensor_tasks.* / sensor_readings.* / lib/sensor_math / test/</td><td><s>删除</s> → <b>找回</b></td><td>ASL 板专用（GPIO35/36 机油压力温度 ADC、MCP2515 转发），首版移植时删除；后以可选模块 <code>oil_sensor.h/.cpp</code> 找回（<code>ENABLE_OIL_SENSOR</code> 默认 0，标定参数原样保留，改为注入本地帧缓存，README 第九节）</td></tr>
-<tr><td>platformio.ini</td><td><s>删除</s></td><td>改用 Arduino IDE 草图结构（brz-can-pulse/brz-can-pulse.ino）</td></tr>
+<tr><td>platformio.ini</td><td><s>删除</s></td><td>改用 Arduino IDE 草图结构（brz-can/brz-can.ino）</td></tr>
 <tr><td>docs/ZD8.rcz</td><td><b>复用</b></td><td>作者从 ZD8 实车导出的 RaceChrono PID 配置，直接导入</td></tr>
 </table>
 <div class="panel info"><b>为什么 CAN 保持 LISTEN_ONLY</b>：旧方案为"转发 CAN2"曾把模式改成 NORMAL。NORMAL 模式节点会应答（ACK）总线报文、会发错误帧——固件一死机就可能往车上扔错误帧。新板没有 CAN2、固件纯监听，LISTEN_ONLY 让节点从电气上<b>不可能</b>影响车辆总线，这是安全上限最高的选择。</div>
-<div class="panel info"><b>机油数据怎么来（2026-12 查证）</b>：26 BRZ（FA24）原厂只有机油压力<b>开关</b>（25240KA041，低压报警灯用），CAN 上没有连续压力值；机油<b>温度</b>是 CAN 原生信号——0x345 (837) @10Hz，字节 D-40 即 ℃，ZD8.rcz 已配好，导入即可用。<b>压力曲线</b>需外接传感器：固件已备可选模块 <code>oil_sensor.h/.cpp</code>（PST-F1 标定，40Hz 采样 → 虚拟 CAN 帧 0x7E0 → BLE，不发车辆总线），接线与开启方法见 README 第九节。全车已解码通道清单（含转速/车速/G力/转向角/挡位/水温/胎压等 + RaceChrono 公式）见 README 第八节。</div>
+<div class="panel info"><b>机油数据怎么来（2026-12 查证）</b>：26 BRZ（FA24）原厂只有机油压力<b>开关</b>（25240KA041，低压报警灯用），CAN 上没有连续压力值；机油<b>温度</b>是 CAN 原生信号——0x345 (837) @10Hz，字节 D-40 即 ℃，ZD8.rcz 已配好，导入即可用。<b>压力曲线</b>需外接传感器：固件已备可选模块 <code>oil_sensor.h/.cpp</code>（PST-F1 标定，40Hz 采样 → 虚拟 CAN 帧 0x7E0 → BLE，不发车辆总线），接线与开启方法见 README 第九节。车辆信息<b>可读性清单</b>（现在就能读的 20 项 + 读不到的四类：未解码帧 / DCM 口独占帧 / OBD 请求式 / 原厂未装，含逐帧频率与解锁路线）见 README 第八节。</div>
 
 <!-- ============ 5 ============ -->
 <h2 id="s5">5 · 开发环境（Arduino IDE）</h2>
@@ -214,7 +215,7 @@ Core 0                                    Core 1
 <li class="step">打开 Arduino IDE → <span class="kbd">Arduino IDE</span> → <span class="kbd">Settings…</span>（Win: 文件→首选项），<b>附加开发板管理器网址</b>填：<br><code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code><br><small>下载不动就挂代理，或换镜像 <code>https://espressif.cn.github.io/arduino-esp32/package_esp32_index.json</code></small></li>
 <li class="step"><b>工具 → 开发板 → 开发板管理器</b>，搜 <code>esp32</code>，安装 <b>esp32 by Espressif Systems</b>（3.x，几百 MB，一次装好）。</li>
 <li class="step"><b>项目 → 库管理</b>，搜 <code>TinyGPSPlus</code>，装 <b>TinyGPSPlus by Mikal Hart</b>（1.1.x）。</li>
-<li class="step">用 IDE 打开 <code>brz-can-pulse/brz-can-pulse.ino</code>（草图=同名文件夹，整个文件夹就是固件源码）。</li>
+<li class="step">用 IDE 打开 <code>brz-can/brz-can.ino</code>（草图=同名文件夹，整个文件夹就是固件源码）。</li>
 <li class="step">照下表设置 <b>工具</b> 菜单（Waveshare 板 = ESP32S3 Dev Module 通用模板）：
 <pre>Board:            ESP32S3 Dev Module
 USB CDC On Boot:  Enabled          ← 串口监视器靠它
@@ -257,7 +258,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <ul>
 <li><b>操作</b>：LC76G 模块插主板 SH1.0 座（防反插，轻按到底），模块贴窗玻璃或放窗外窗台。</li>
 <li><b>预期</b>：冷启动 30s–2min；nRF Connect 连上设备 → 展开 service 0x1FF8 → 点击 0x0003 的 ↓（Read/Notify）→ 前 3 字节开始变化、byte4-11（经纬度）出现非 0x7FFFFFFF 值。</li>
-<li><b>失败排查</b>：长期无定位 → 天线面必须朝天、别贴金属；串口临时加日志（见 §13）确认 NMEA 在进来。</li>
+<li><b>失败排查</b>：长期无定位 → 天线面必须朝天、别贴金属；串口临时加日志（见 §14）确认 NMEA 在进来。</li>
 </ul>
 <h3>测试 3：RaceChrono 蓝牙连接</h3>
 <ul>
@@ -284,10 +285,33 @@ I (440) gps_task: Start reading GPS</pre></li>
 <li class="step">设置 → 其他设备 → <code>BRZ CAN Pulse</code>（已配对）→ 车辆与赛道设置里把它选为数据源，勾选需要的通道。</li>
 <li class="step">建议勾选：RPM、车速、油温水温、方向盘转角、制动/油门开关、纵向/横向 G（来自 IMU 帧）。通道名以 ZD8.rcz 内定义为准。</li>
 </ol>
-<div class="panel info">ZD8.rcz 是上游作者从 2022 BRZ 实车导出的，PID 与 ZN8/ZD8 车身 CAN 完全对应；如果某通道没数据，多半是该车市场年款差异——把通道对应 CAN ID 告诉 AI，加进过滤白名单即可。</div>
+<div class="panel info">ZD8.rcz 是上游作者从 2022 BRZ 实车导出的，PID 与 ZN8/ZD8 车身 CAN 完全对应；如果某通道没数据，多半是该车市场年款差异——把通道对应 CAN ID 告诉 AI，加进过滤白名单即可。录完想把数据叠到赛道视频上 → 见 §9（RaceChrono Pro，零开发）。</div>
 
 <!-- ============ 9 ============ -->
-<h2 id="s9">9 · 上车安装</h2>
+<h2 id="s9">9 · 视频叠加方案（RaceChrono Pro，零开发）</h2>
+<p>圈速与数据看 RaceChrono 实时界面就够；要产出「数据浮在视频顶层」的赛道视频，<b>不需要自己写任何 App</b>——RaceChrono Pro（免费版之上应用内一次性买断，无订阅）原生支持视频录制与数据叠加导出，而 brz-can 的 BLE 协议本就是按 RaceChrono DIY 规范设计的，数据链路天然打通。两条路线按需选：</p>
+
+<h3>9.1 路线 A：手机直接录（最省事）</h3>
+<ol class="steps">
+<li class="step">手机固定在前挡/空调口支架上，主摄朝前；RaceChrono Pro 开启「用内置相机录制视频」——视频与计时同一 App、同一时间轴，<b>数据天然对齐</b>。</li>
+<li class="step">正常开跑：brz-can 的 CAN 通道 + LC76G GPS 与视频同步记录。</li>
+<li class="step">赛后：Session → 视频 → 选叠加布局（转速/车速/圈速/G 值等通道拖放排版）→ 硬件加速导出带叠加的视频。</li>
+</ol>
+
+<h3>9.2 路线 B：DJI Action 4 拍摄 + 文件联动（画质优先，推荐）</h3>
+<ol class="steps">
+<li class="step">Action 4 车内/车外正常录制，4K 画质完整保留在相机里。</li>
+<li class="step">手机 RaceChrono 照常记录数据（时间轴锚定 GPS 时间，绝对时间可靠）。</li>
+<li class="step">赛后把 Action 4 的视频文件拷进手机，RaceChrono → Session → <b>关联外部视频文件</b>（官方支持链接"几乎所有外接相机"的视频）→ 拖一次时间偏移完成对齐。</li>
+<li class="step">叠加布局同路线 A；还可双机画中画（车前 + 车内）一起导出。</li>
+</ol>
+<div class="panel info"><b>为什么不推荐 Action 4「实时」喂进 App</b>：Action 4 虽有 UVC 网络摄像头模式（USB-C 直连，1080p25/30/50/60，模式内仍可按快门录制），但实时取流要自研 App 走 libuvc 一类库，开发量数周且画质封顶 1080p；文件联动零开发、保留 4K，是明确更优解。另：GPStitch / gpx2video / OVRLEY 等开源后期叠轨工具只吃 GPS 系格式（GPX/FIT/SRT），转速/油温这类 CAN 专有通道需要自己写转换器——不如 RaceChrono Pro 一步到位。</div>
+
+<h3>9.3 投到原厂中控？此路不通</h3>
+<div class="panel warn">CarPlay / CarLife / Android Auto 都<b>不是屏幕镜像</b>，而是「主机只投影经过认证的 App 类别」（导航/音乐/消息/充电等白名单）——仪表类第三方 App 不在名单里，RaceChrono 和任何自研 gauge 都投不上去；2022+ 原厂主机本身封闭（无 root、无公开 SDK），也装不进 App。想在车机位置看数据，替代：<b>①</b> 换 BRZ/GR86 专用安卓车机（自研/第三方 App 直接装）；<b>②</b> 中控或仪表台位置放一台旧手机当副屏跑 RaceChrono；<b>③</b> ESP32-S3 + 圆屏独立小仪表（开源固件可参考 Blueline-One、CAN_GAUGE，通道用本项目已解码的 gen2 BRZ 帧表）。<br><b>2026-12 调研补充（自研 App 走 CarLife 投屏）</b>：官方路线确认死路——CarLife 开放 SDK 仅面向音乐/导航类合作方，仪表类无类别、个人开发者无入口。社区桥接 hack 生态活跃（GitHub：YegorkaPomidorka/headswap 安卓手机免 root 直桥 CarLife 车机跑 Android Auto、fw867/hypercar 手机自绘车机 UI 走无线 CarPlay、jjuugk/CarPToCarL 把 CarLife+ 码流直通到无线 CarPlay 车机）——原理可行性已被证明，但均为实验项目，拼到「自研仪表 App → 有线 CarLife → 原厂屏」需要桥接+镜像两层 hack 或自研协议栈，且随时随 CarLife+/车机固件更新失效，不建议行车仪表依赖，持续关注即可。</div>
+
+<!-- ============ 10 ============ -->
+<h2 id="s10">10 · 上车安装</h2>
 <ol class="steps">
 <li class="step">断电施工：熄火、钥匙拔出。</li>
 <li class="step">拆副驾侧饰板找到 ASC 模块与对插线（OBD 左后方，一枚 16P 黑色 JST）。</li>
@@ -298,8 +322,8 @@ I (440) gps_task: Start reading GPS</pre></li>
 <li class="step">钥匙 ON → 5 秒内板子上电 → 手机 RaceChrono 自动重连 → 试录一圈。</li>
 </ol>
 
-<!-- ============ 10 ============ -->
-<h2 id="s10">10 · 排错手册</h2>
+<!-- ============ 11 ============ -->
+<h2 id="s11">11 · 排错手册</h2>
 <table>
 <tr><th>症状</th><th>最可能原因</th><th>处置</th></tr>
 <tr><td>串口监视器无输出</td><td>USB CDC On Boot 没开</td><td>工具菜单打开该选项重烧；确认波特率 115200</td></tr>
@@ -316,25 +340,25 @@ I (440) gps_task: Start reading GPS</pre></li>
 <tr><td>板子发烫</td><td>WiFi 没关在空转</td><td>正常工作温度（BLE+双核约 40-50°C）；烫手才异常</td></tr>
 </table>
 
-<!-- ============ 11 ============ -->
-<h2 id="s11">11 · 风险与注意事项</h2>
+<!-- ============ 12 ============ -->
+<h2 id="s12">12 · 风险与注意事项</h2>
 <div class="panel bad"><b>电气红线</b>：USB 与 12V 端子禁止同时供电；接 12V 前必测极性；12V 只接 Pin11（ACC），<b>绝不接常电</b>（会耗干电瓶）。</div>
 <div class="panel warn"><b>总线安全</b>：固件为 LISTEN_ONLY + 隔离收发器双保险，理论上无法干扰总线。但请勿自行改回 NORMAL 模式、勿刷入其他固件后在车上长期通电测试。</div>
 <div class="panel warn"><b>法规与保修</b>：ASC 接口对插属可逆改装；拔掉 ASC 模块只影响声浪模拟。记录赛道数据请遵守场地规则；公开分享数据注意隐私（轨迹会暴露住宅/常去地点）。</div>
 <div class="panel info"><b>开源合规</b>：固件衍生自 GPL-3.0 项目 can-pulse，本仓库同以 GPL-3.0 公开发布，保留原作者署名。</div>
 
-<!-- ============ 12 ============ -->
-<h2 id="s12">12 · 后续路线图</h2>
+<!-- ============ 13 ============ -->
+<h2 id="s13">13 · 后续路线图</h2>
 <table>
 <tr><th>阶段</th><th>内容</th><th>状态</th></tr>
 <tr><td>M1</td><td>固件移植 + Arduino IDE 编译通过 + 台架 BLE/GPS 验收</td><td>代码完成，待硬件到手验证</td></tr>
-<tr><td>M2</td><td>GitHub 公开仓库（zaininHub/brz-can-pulse）+ 文档上线</td><td>本文档 + README 已就绪，待推送</td></tr>
+<tr><td>M2</td><td>GitHub 公开仓库（zaininHub/brz-diy）+ 文档上线</td><td>本文档 + README 已就绪，待推送</td></tr>
 <tr><td>M3</td><td>上车实测：CAN PID 全通道验证、RaceChrono 圈速计时闭环</td><td>待硬件</td></tr>
 <tr><td>M4（可选）</td><td>WiFi 赛道实时直播（ESP-NOW/UDP 转发）、多车对比、外壳 3D 打印</td><td>想法池</td></tr>
 </table>
 
-<!-- ============ 13 ============ -->
-<h2 id="s13">13 · 与 AI 协作指南（保姆级）</h2>
+<!-- ============ 14 ============ -->
+<h2 id="s14">14 · 与 AI 协作指南（保姆级）</h2>
 <h3>你负责（人肉部分）</h3>
 <ul>
 <li>下单两块微雪硬件（§1 清单，认准 WiFi/BLE 版主板）。</li>
@@ -363,7 +387,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <h3>临时调试开关（需要时 AI 会给你补丁）</h3>
 <p>固件预留了两个低成本调试点：<code>gps_tasks.cpp</code> 的读循环里加一行打印 NMEA 流量、<code>can_tasks.cpp</code> 收帧循环里加一行打印 CAN ID——需要时向 AI 要"调试补丁"，粘贴即可。</p>
 
-<p class="sub" style="margin-top:3em">文档版本 v2.0 · 生成于 2026-12-01 · 固件 GPL-3.0 · 方案书随仓库更新</p>
+<p class="sub" style="margin-top:3em">文档版本 v2.1 · 2026-12-02 更新（新增 §9 视频叠加方案；原 9–13 章顺延为 10–14） · 固件 GPL-3.0 · 方案书随仓库更新</p>
 </main>
 </div>
 </body>

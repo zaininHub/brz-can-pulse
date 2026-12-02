@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BRZ 走街+年度赛道 改装方案书 · ZD8</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1c2333; --border:#30363d;
+  --text:#e6edf3; --muted:#8b949e; --accent:#e3b341; --accent2:#58a6ff;
+  --ok:#3fb950; --warn:#d29922; --bad:#f85149;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;display:flex;min-height:100vh}
+.sidebar{width:260px;min-width:260px;background:var(--panel);border-right:1px solid var(--border);padding:1.5rem 1rem;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand h1{font-size:1.05rem;color:var(--accent)}
+.brand h2{font-size:.78rem;color:var(--muted);font-weight:400;margin:.2rem 0 1rem}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:1.2rem}
+.chip{font-size:.7rem;padding:.15rem .55rem;border:1px solid var(--border);border-radius:99px;color:var(--muted)}
+.chip.hot{color:var(--accent);border-color:var(--accent)}
+nav a{display:block;padding:.42rem .7rem;color:var(--muted);text-decoration:none;font-size:.83rem;border-radius:8px;border-left:2px solid transparent}
+nav a:hover{color:var(--text);background:var(--panel2)}
+nav a.active{color:var(--accent);background:var(--panel2);border-left-color:var(--accent)}
+main{flex:1;padding:2.5rem 3rem;max-width:980px}
+.meta-note{background:var(--panel2);border:1px solid var(--border);border-left:3px solid var(--accent2);border-radius:8px;padding:.9rem 1.1rem;font-size:.85rem;color:var(--muted);margin-bottom:2rem}
+section{margin-bottom:3rem;scroll-margin-top:1.5rem}
+h2{font-size:1.35rem;border-left:4px solid var(--accent);padding-left:.7rem;margin-bottom:1.2rem}
+h3{font-size:1.05rem;color:var(--accent2);margin:1.4rem 0 .6rem}
+p{margin:.5rem 0}
+ul{padding-left:1.3rem;margin:.4rem 0}
+li{margin:.25rem 0}
+table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.86rem}
+th,td{border:1px solid var(--border);padding:.5rem .7rem;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--accent);white-space:nowrap}
+tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+code{background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:.05rem .35rem;font-size:.85em;color:#79c0ff}
+blockquote{border-left:3px solid var(--warn);background:rgba(210,153,34,.08);padding:.7rem 1rem;border-radius:6px;margin:1rem 0;font-size:.88rem}
+.tag{display:inline-block;font-size:.72rem;padding:.08rem .5rem;border-radius:99px;white-space:nowrap}
+.tag.g{background:rgba(63,185,80,.15);color:var(--ok);border:1px solid rgba(63,185,80,.4)}
+.tag.o{background:rgba(210,153,34,.15);color:var(--warn);border:1px solid rgba(210,153,34,.4)}
+.tag.r{background:rgba(248,81,73,.15);color:var(--bad);border:1px solid rgba(248,81,73,.4)}
+.check{color:var(--ok);font-weight:600}
+.warn{color:var(--warn);font-weight:600}
+.no{color:var(--bad);font-weight:600}
+.kbd{color:var(--accent);font-weight:600}
+footer{color:var(--muted);font-size:.78rem;border-top:1px solid var(--border);padding-top:1rem;margin-top:3rem}
+@media (max-width:860px){body{flex-direction:column}.sidebar{width:100%;min-width:0;height:auto;position:static}main{padding:1.5rem}}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <h1>BRZ 改装方案书</h1>
+    <h2>26款 ZD8 · 走街为主 · 年检必过</h2>
+  </div>
+  <div class="chips">
+    <span class="chip hot">走街为主</span>
+    <span class="chip">赛道按年计</span>
+    <span class="chip hot">年检必过</span>
+    <span class="chip">备注灰区方案</span>
+  </div>
+  <nav id="nav">
+    <a href="#intro" class="active">1. 定位与前提</a>
+    <a href="#law">2. 法规底盘</a>
+    <a href="#roadmap">3. 总路线图</a>
+    <a href="#s0">4.1 S0 保命合规件</a>
+    <a href="#s1">4.2 S1 轮胎+定位</a>
+    <a href="#s2">4.3 S2 悬架</a>
+    <a href="#s3">4.4 S3 底盘强化</a>
+    <a href="#s4">4.5 S4 进排气+ECU</a>
+    <a href="#s5">4.6 S5 赛道进阶</a>
+    <a href="#extra">4.7 备注区（过不了/灰区）</a>
+    <a href="#trackday">5. 赛道日手册</a>
+    <a href="#compliance">6. 年检合规速查</a>
+    <a href="#budget">7. 预算三档</a>
+    <a href="#sources">8. 信息来源</a>
+  </nav>
+</aside>
+<main>
+
+<div class="meta-note">
+版本 v1.0 · 2026-12-02 · 法规口径截至 2026-12。定位：<b>走街为主 + 赛道日按年计（估 3–6 次/年）+ 年检必过</b>，同时备注"年检过不了/灰区，但走街不夸张"的方案。所有价格为国内行情参考（平行进口/淘宝/改装店），下单前以实时报价为准。MD 源文件：<code>brz-tune/docs/brz-tune-solution.md</code>
+</div>
+
+<section id="intro">
+<h2>1. 车辆定位与前提</h2>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td>车型</td><td>2026 款 Subaru BRZ（ZD8，2026-03 上市，进口）</td></tr>
+<tr><td>动力</td><td>FA24D 2.4L 水平对置 NA + D-4S 混喷，172kW/234PS @7000，250N·m @3700</td></tr>
+<tr><td>变速</td><td>6MT（0-100 6.5s）/ 6AT（7.3s）；<span class="kbd">全系需 98 号汽油</span></td></tr>
+<tr><td>底盘</td><td>前麦弗逊/后双横臂，50:50，整备约 1281–1301kg，离地间隙 130mm</td></tr>
+<tr><td>原厂轮/胎</td><td>18 英寸 + 215/40R18 米其林 Pilot Sport 4</td></tr>
+<tr><td>螺栓数据</td><td><span class="kbd">PCD 5×100 · CB 56.1 · M12×1.25 · 60° 锥形座</span>（ZD8/ZN8 全系通用）</td></tr>
+<tr><td>版本提示</td><td><b>STI Sport 版</b>原厂已带 STI 运动套件与运动取向底盘调校——若是 STI Sport，S2 避震升级优先级可后移，先跑原厂</td></tr>
+</table>
+<blockquote><b>改装总思路（一句话）</b>：<b>底盘件敞开改（年检不查），外观件克制（年检对照片），赛道专用件做成"可拆组"（年检前换回）</b>。86/BRZ 玩家圈 15 年共识的升级顺序永远是：<b>轮胎 → 刹车（油/皮/散热）→ 避震 → 底盘强化 → 动力</b>。</blockquote>
+</section>
+
+<section id="law">
+<h2>2. 法规底盘（2026-12 口径）</h2>
+<h3>2.1 现行硬规则</h3>
+<p>依据 <b>GB 38900-2020</b>（机动车安全技术检验）+ <b>《机动车登记规定》（公安部令第 164 号）</b> + GA 801-2019：</p>
+<ul>
+<li><b>外形判定</b>：车身颜色、车辆外形应与行驶证照片一致（目视不应有明显区别）。</li>
+<li><b>轮胎判定</b>：同轴两侧同型号、同规格、同花纹；<b>轮胎规格须与登记信息相符</b>。</li>
+<li><b>合法免办</b>：内饰（不动气囊、不拆座椅）、贴纸拉花 ≤ 车身 30% 且不遮挡车窗号牌。</li>
+<li><b>30 日内变更备案</b>：不改变车身主体结构且保证安全下，<b>换装不同式样轮毂（不得改变轮胎规格）、散热器面罩、保险杠，加装行李架（≤30cm）、踏步件</b>。</li>
+<li><b>10 日内变更登记</b>：改变车身颜色（含改色贴膜）；禁用特种车辆配色与镜面反光。</li>
+</ul>
+<p><b>年检时间线（26 款，2026 年上牌）</b>：第 2/4 年（2028/2030）12123 免上线申领标志 → <span class="kbd">第 6 年（2032）首次上线</span> → 第 8 年（2034）上线 → 满 10 年起每年 1 次。未来约 6 年没有上线年检压力，焦点是①交警路检/举报、②保险告知义务、③改装件可复原性。免上线前提：无伤人事故；被查处非法改装会被责令复原并处罚。</p>
+<h3>2.2 排放年检新规（GB 18285-2018 修改单，2026-08-01 起施行）</h3>
+<blockquote><b>对你影响最大的新规</b>：① OBD 要求排放监测系统"就绪"（催化器/氧传感器/EGR/VVT 监测任一项未完成即不允许通过）；② OBD 深度读取<b>催化器实际工作参数</b>（前后氧波形、Mode $06）——<b>拆三元/高流量三元/直通头段 = 必挂</b>，市售"屏蔽器"骗不过波形比对；③ 外观检验员需<b>目视确认排气消声器与后处理装置完整性并拍照存档</b>。<br><span class="no">结论：原厂三元 = 生命线。</span>一切中尾段、阀门排气都建立在"不动头段三元"之上。</blockquote>
+<h3>2.3 政策风向：《汽车改装管理办法（征求意见稿）》（2026-11-13，意见截止 12-12）</h3>
+<ul>
+<li>第一批 <b>43 项合法改装清单</b>：一类 29 项（车主可自行实施或委托店）+ 二类 14 项（<b>须由车企授权的改装企业实施</b>），其中 16 项需办变更登记/备案。</li>
+<li>一类举例：车身颜色（办登记）、格栅、保险杠、侧裙、轮眉、后视镜壳、<b>同尺寸轮毂</b>、排气口装饰罩、行李架、踏步件、氛围灯、音响、电动尾门等。</li>
+<li>二类举例：<b>制动系统、悬架弹簧、减振器、悬架杆系、座椅、轮胎/轮毂规格变更</b>等（10 项安全要求更高）。</li>
+<li><span class="warn">尚未生效</span>：截至 2026-12 仍按现行规则执行。生效后绞牙/刹车等二类改装走向"授权店施工 + 备案"——方向放松，施工渠道收紧。</li>
+</ul>
+<h3>2.4 保险（与年检无关但同样致命）</h3>
+<ul>
+<li>通行条款：改装<b>导致危险程度显著增加且未通知</b> → 拒赔。判例双向：轮胎改装未显著增加危险→判赔（北京西城）；进排气+刹车+悬挂改装未通知→拒赔（太平洋官网案例）。</li>
+<li>实操：<b>交强险不受影响</b>；底盘/动力大改后书面（邮件/批单）告知保险公司追加特约；赛道日另买场地险（~¥40/人，多数活动强制）。</li>
+</ul>
+</section>
+
+<section id="roadmap">
+<h2>3. 总路线图</h2>
+<table>
+<tr><th>阶段</th><th>内容</th><th>预算（行情参考）</th><th>年检影响</th><th>优先级</th></tr>
+<tr><td><b>S0 保命合规件</b></td><td>刹车油/钢喉/皮策略/前后拖车钩/机油标号</td><td>¥4000–9000</td><td><span class="tag g">全部直过</span></td><td>赛道日前必做</td></tr>
+<tr><td><b>S1 轮胎+定位</b></td><td>街胎 215/40R18 性能胎；赛道组 17 寸+半热熔（可拆）；负倾角定位</td><td>¥8000–30000</td><td><span class="tag g">街胎直过</span> 赛道组年检前换回</td><td>★★★</td></tr>
+<tr><td><b>S2 悬架</b></td><td>绞牙避震（克制降低 20–30mm）</td><td>¥6000–33000</td><td><span class="tag g">不检查，直过</span>（勿趴地）</td><td>★★★</td></tr>
+<tr><td><b>S3 底盘强化</b></td><td>防倾杆/顶吧/可调李子串/衬套</td><td>¥2000–8000</td><td><span class="tag g">不检查，直过</span></td><td>★★</td></tr>
+<tr><td><b>S4 进排气+ECU</b></td><td>保留三元的中尾段 + 高流量风格 + 一阶程序</td><td>¥10000–28000</td><td><span class="tag o">排放可过（保三元）；程序属灰区</span></td><td>★★</td></tr>
+<tr><td><b>S5 赛道进阶</b></td><td>油冷+油温油压表/刹车导风/数据采集</td><td>¥6000–15000</td><td><span class="tag g">不检查，直过</span></td><td>赛道 5+ 次后</td></tr>
+<tr><td><b>备注区</b></td><td>头段/涡轮/大包围/桶椅四点/防滚架等</td><td>不定</td><td><span class="tag r">过不了或灰区</span></td><td>按需，详见 §4.7</td></tr>
+</table>
+</section>
+
+<section id="s0">
+<h2>4.1 S0 保命合规件（第一次赛道日之前）</h2>
+<table>
+<tr><th>件</th><th>推荐选型（国内外）</th><th>行情参考</th><th>说明</th></tr>
+<tr><td>刹车油</td><td>Motul RBF660 / ATE Typ 200 / Castrol SRF</td><td>¥110–380/L</td><td>原厂油必沸。SRF 是极限预算选项；高温油<b>每年或每 2–3 个赛道日更换</b></td></tr>
+<tr><td>刹车皮·双用途</td><td><b>Endless MX72（前+后）</b> / Ferodo DS Performance / CSG CP（美）</td><td>MX72 ~¥3500–4500/套；DSP ~¥2500–3500</td><td>MX72 是国内外公认"走街+轻赛道"双用途标杆，冷态可日常；CSG CP 美价 F$390/R$360 需海淘</td></tr>
+<tr><td>刹车皮·赛道专用（轮换制）</td><td>Carbotech XP10/XP12、G-LOC R10/R12、Ferodo DS3000/DS1.11、PFC 13</td><td>~¥3000–5000/套</td><td>&gt;5 个赛道日后强烈建议；冷咬差不可日常。<b>皮不属于年检项目，赛道日换上、平时换回街皮</b></td></tr>
+<tr><td>刹车钢喉</td><td>Goodridge / Hel / Pro Braking（ZD8 专用套装）</td><td>¥800–1500</td><td>脚感+防鼓包</td></tr>
+<tr><td>拖车钩</td><td>原厂样式前后各一</td><td>¥150–400/个</td><td>多数场地要求；救援必需</td></tr>
+<tr><td>机油</td><td>赛道日 <b>5W-30</b>（JDM 手册"重负荷"档，FA24 赛道共识）；高频赛道 5W-40</td><td>¥400–600/次（含工时）</td><td>原厂 0W-20 赛道高温偏稀；酯类/PAO 全合成</td></tr>
+<tr><td>小件</td><td>拆前轮挡尘板（助刹车散热，冬季装回）</td><td>¥0</td><td>GT86/BRZ wiki 实测有效</td></tr>
+</table>
+</section>
+
+<section id="s1">
+<h2>4.2 S1 轮胎 + 四轮定位（性价比之王）</h2>
+<h3>街用组（合规直过）——保持 215/40R18 原规格</h3>
+<ul>
+<li>米其林 <b>PS4S</b>（~¥1500–1900/条）→ 新款 <b>PS5</b>（~¥1800–2200/条）：走街湿地舒适与抓地兼顾，国内最主流。</li>
+<li>性价比：韩泰 RS4 等（~¥900–1200/条）。</li>
+</ul>
+<h3>赛道组（"可拆轮组"思路）——17×8.5J +44~+45</h3>
+<ul>
+<li>轮毂：Enkei PF01/RPF1（~¥1200–1600/只）、VALINO N820S 17×8.5+45（7.96kg，兼容 Brembo）、二手 RAYS；STI 17 寸亦可。</li>
+<li>半热熔 245/40R17：<b>横滨 ADVAN AD09</b>（~¥1600–2000/条，国内好买、赛道口碑稳）；预算充足米其林 Cup 2。</li>
+<li><b>为什么 17 寸</b>：皮更便宜、侧壁更厚、245/40R17 是 ZD8/ZN8 圈公认的"原厂卡钳直接吃下"赛道甜点规格（gr86.org 有"日常 + 年 4 次赛道日、245R17 上原厂卡钳"的同场景先例）。</li>
+</ul>
+<h3>定位参数（赛道日前必做）</h3>
+<p>前 camber 原厂仅 <b>-0.5°</b>（新手跑一天轮胎外缘就磨圆）→ 目标 <b>-2.0°~-2.5°</b>：绞牙可调塔顶直接调；原厂避震用 camber bolts（SPC 81305 ~¥500）或 camber plates（~¥1500–2500）。Toe 前 0°、后每侧 +0.05°~+0.1°。</p>
+<blockquote><b>年检注意</b>：轮胎规格与登记相符是<b>硬检查项</b>——17 寸 245 组在年检/外检前换回 18 寸街组即可，两套轮组存放不占地。</blockquote>
+</section>
+
+<section id="s2">
+<h2>4.3 S2 悬架（绞牙避震）</h2>
+<table>
+<tr><th>档位</th><th>型号</th><th>行情参考</th><th>一句话点评</th></tr>
+<tr><td>首选</td><td><b>Öhlins Road &amp; Track DFV（SUS MP21S2，覆盖 ZC6/ZD8/ZN8）</b></td><td>美官方 $2700；国内行货 <b>~¥2.8–3.3 万</b></td><td>DFV 双向泄压：走街滤震与赛道支撑无缝切换，"到赛道拧金色旋钮即可"；高度 ~2 指，回弹 10–12 段适合走街。国内 86/BRZ 圈口碑第一</td></tr>
+<tr><td>次选</td><td>KW V3 / KW Clubsport 2-way</td><td>V3 ~¥1.8–2.3 万；CS 2-way ~¥3.5 万+</td><td>V3 走街均衡；Clubsport 带可调塔顶更赛道</td></tr>
+<tr><td>性价比</td><td>TEIN Flex Z / Mono Sport</td><td>~¥0.9–1.5 万</td><td>国内玩家赛道实证（Mono Sport 簧值高支撑足，日常不颠）</td></tr>
+<tr><td>国产热推</td><td>Sachs 倒插绞牙</td><td>~¥1.5 万</td><td>浙赛车手带火，走街滤震好评</td></tr>
+<tr><td>入门</td><td>BC Racing BR 系</td><td>~¥6000–8000</td><td>走街够用，赛道支撑一般，适合预算硬约束</td></tr>
+</table>
+<ul>
+<li>安装参数：<b>降低克制 20–30mm</b>（原厂离地 130mm，保留 ≥100mm 通过性）；弹簧前 8K 后 6K 起步（国内店共识值）。</li>
+<li>坑：装完必须做四轮定位（联动 S1）；避震"买得起调不好"是常态，找有 86/BRZ 经验的店设定；个别渠道 Öhlins 右前漏油个案 → 买行货保固。</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>4.4 S3 底盘强化（全部年检直过）</h2>
+<ul>
+<li><b>前后防倾杆</b>：Cusco 前 20mm/后 16mm（~¥3800，淘宝日版现货）；或 Whiteline 可调 Blade 系（~¥2000–3000/套）——"不牺牲舒适换支撑"的最小代价件。</li>
+<li>前顶吧/塔顶加强/底吧：国产 ¥200–400/件，Cusco ¥1000+；提升车头响应。</li>
+<li><b>可调李子串</b>：后倾角（caster）拉大提升直行稳定与转向响应；国产 ¥300–600，Revolution 日版 ¥2400。</li>
+<li>强化衬套：后副车架/差速器衬套（Cusco/Perrin，¥1500–3000），NVH 略增。</li>
+</ul>
+</section>
+
+<section id="s4">
+<h2>4.5 S4 进排气 + ECU（灰区与合法的边界）</h2>
+<blockquote><b>原则：头段三元绝不动（§2.2），一切围绕中尾段 + 进气 + 程序。</b></blockquote>
+<h3>进气</h3>
+<p>高流量风格/冬菇 + 进气管（HKS/A'PEXi/Injen，~¥1500–3000）。NA 机动力收益小（&lt;5ps），主打油门响应与吸气声；年检不检查进气。</p>
+<h3>中尾段排气（保留原厂三元）</h3>
+<ul>
+<li><b>HKS Legamax Premium</b>（重低音克制）、<b>Fujitsubo Legalis R / AUTHORITE R</b>（最斯文）、A'PEXi N1 Evolution、柿本改 Class KR。</li>
+<li>国内平行进口：全段 ~¥1.2–2.5 万，中尾段 ~¥0.8–1.5 万。</li>
+<li><b>原厂排气永远留着</b>：年检换回、卖车复原、邻居投诉时备用。</li>
+<li>加分项：<b>遥控阀门中尾段</b>——日常关阀=近乎原厂安静，年检/路检前关阀（阀门本身属灰区偏白，配合保三元无排放问题）。</li>
+</ul>
+<h3>ECU 一阶程序（EcuTek / OpenFlash Table，FA24 支持成熟）</h3>
+<ul>
+<li>国内行情：远程刷 ~¥5000，马力机全定制 ~¥7000–8000（含赛道辅助包开通）。</li>
+<li>收益：NA 保守 +10–20PS + 全转速响应/AT 顿挫改善；<b>必须 98 号油</b>。</li>
+<li>合规口径：温和调校 + 保三元 → 排放实测一般仍过；法律上属"擅自改变已登记特征"灰区。<b>可逆</b>：卖车前刷回原厂还原素车。</li>
+<li>国外参考天花板：bolt-on + tune 实测轮上 240+whp（+30–40whp）——但<b>头段触发 §2.2 必挂</b>，该路线在年检规则下不成立，归入备注区。</li>
+</ul>
+</section>
+
+<section id="s5">
+<h2>4.6 S5 赛道进阶（跑满 5 个赛道日后再说）</h2>
+<ul>
+<li><b>机油监控与油冷（FA24 头号赛道课题）</b>：FA24 高 G 持续弯道（尤其右长弯）<b>油压衰减</b>是全球知名问题（900BRZ 实证；原厂 baffle 已改进但未根除）。
+  <ul>
+  <li>第一步：油温/油压双表（Defi ~¥3000–5000，国产 ~¥1000–1500）。红线：<b>油温 &gt;120°C 必须收油</b>。</li>
+  <li>第二步：油冷套件——国产 ¥2500–4500，HKS ~¥8000+，Jackson Racing（美，注意油管磨蹭需定期检查）。年度 3–6 次赛道日 → 双表必备、油冷可选。</li>
+  <li>极端件（仅列不建议）：Verus 3D 打印铝油底壳（内置挡板+加大容量，~¥0.8–1 万到手）。</li>
+  </ul></li>
+<li>刹车导风管（Verus/Perrin ~¥200–500）+ 常拆前挡尘板。</li>
+<li>大水箱（Koyorad/Swift ~¥3000+）：赛道频率到"月赛"再考虑。</li>
+<li><b>数据采集</b>：RaceChrono + 10Hz+ GPS（RaceBox Mini ~¥1000）；<b>这正是 brz-can 子项目干的事</b>（CAN 直采车速/RPM/油温 + GPS → RaceChrono，零 OBD 依赖）。</li>
+</ul>
+</section>
+
+<section id="extra">
+<h2>4.7 备注区：年检过不了/灰区，但走街不算过分的方案</h2>
+<blockquote>以下内容<b>默认不建议</b>，列出供知情决策。共同前提：原厂件全部保存、复原成本计入预算、保险公司书面告知别省。</blockquote>
+<table>
+<tr><th>项目</th><th>年检结论</th><th>走街风险</th><th>备注/复原</th></tr>
+<tr><td>高流量三元/直通头段</td><td><span class="tag r">排放 OBD 必挂 + 违法</span></td><td>声浪大 → 举报/路检</td><td>唯一翻盘点：刷回原厂程序+换回原厂头段；原厂头段 ¥3000+ 必须保存</td></tr>
+<tr><td>涡轮套件</td><td><span class="tag r">完全过不了</span>（动力总成改动）</td><td>保险拒赔风险最高；发动机寿命打折</td><td>国内案例：套件 ¥5000 + 程序 ¥6000 + 工时 ¥3000 + 杂项 ≈ <b>2 万</b>，0.55bar 轮上 220PS。复原=整套拆回（工作量大）</td></tr>
+<tr><td>前铲/侧裙延长/大尾翼/宽体</td><td><span class="tag r">外形与行驶证照片不一致 → 过不了</span></td><td>日常几乎无人管；剐蹭率↑</td><td>选 3M 贴/快拆款；年检前 30 分钟拆完。新规若落地，侧裙等列入一类（备案即可），值得等</td></tr>
+<tr><td>小鸭尾/贴顶翼</td><td><span class="tag o">灰区</span>，多数机构放行</td><td>无</td><td>行驶证照片不带翼就别上大件</td></tr>
+<tr><td>桶椅 + 四点式安全带</td><td><span class="tag o">无硬检查</span>（保留原厂位即可）；属征求意见稿二类（须授权店）</td><td>日常通勤舒适度差、上下车难</td><td>推荐：原厂椅日常用，<b>赛道季换桶椅+轨道</b>（半天工时互换）；安全带原厂位保留</td></tr>
+<tr><td>防滚架</td><td><span class="tag r">焊接式=改车身结构，永远过不了</span>；螺栓式可拆</td><td>车重 + 2 万预算</td><td>你的赛道频率（按年算）<b>不值得</b>；头盔+场地保险覆盖常规风险</td></tr>
+<tr><td>方向盘</td><td>拆气囊快拆方向盘=安全件隐患，<span class="no">不建议</span></td><td>—</td><td>要手感换整根带气囊的 Alcantara 款（内饰合规）</td></tr>
+<tr><td>降低过度（趴地/负值外八）</td><td><span class="tag o">目测外形异常可能被卡</span></td><td>托底、减速带灾难</td><td>绞牙保留 2 指以上离地</td></tr>
+<tr><td>炸街排气（&gt;96dB、阀门常开）</td><td><span class="tag r">路检/举报直接查（扣车+责令复原）</span></td><td>极高（各地专项整治）</td><td>别碰。斯文中尾段+遥控阀门是走街最优解</td></tr>
+<tr><td>刹车大四活塞（Brembo GT/Endless/AP + 加大盘）</td><td><span class="tag g">能过</span>（年检不查卡钳，轮胎规格不变即可）——但保险必须告知</td><td>事故定责时改装件责任认定灰区</td><td>同轴同步改+专业店，选 17 寸兼容款；先跑原厂卡钳+好皮，90% 场景够用</td></tr>
+</table>
+</section>
+
+<section id="trackday">
+<h2>5. 赛道日执行手册（年 3–6 次的实操层）</h2>
+<p><b>场地</b>：金港（北京）/ V1 天津（Tilke 团队设计）/ 天马山（上海）/ 浙江国际（绍兴）/ 珠海国际。玩家圈提示：<b>豪霆系场地设计有安全隐患，不推荐</b>。</p>
+<p><b>费用</b>：自己刷练习票 ¥300–500/节（25–30min）+ 场地保险 ~¥40/人；组织方赛道日报名费制（含保险、分组跑 2–4 节）。例：V1 赛道初体验 ¥388/车/节（带教练），圈速挑战 ¥800/车/节。</p>
+<p><b>升级节奏</b>：第 1–2 次：原厂车 + S0 保命件 → 第 3 次+：赛道皮 + 17 寸轮组半热熔 → 第 5 次+：油冷/三表/数据采集。</p>
+<h3>前一晚 checklist</h3>
+<p>刹车油 &lt;1 年 / 皮厚 &gt;4mm / 冷胎压 2.2–2.4bar / 螺栓扭矩 <span class="kbd">108N·m</span> / 机油 MAX（可略超）/ 前后拖车钩 / 头盔 / 水。</p>
+<h3>当天铁律</h3>
+<ol>
+<li>热身 2 圈 → 渐进提速，别第一圈就梭哈；</li>
+<li>每节收尾 <b>cooldown lap</b>；回 pit：<b>不拉手刹</b>（热态后盘变形/卡死）、开引擎盖、油温 &lt;90°C 再挪车；</li>
+<li>每节之间查：机油位（FA24 赛道消耗）、皮剩量、胎压胎温、漏液；</li>
+<li>FA24 专属：右长弯避免"高挡大油门拖弯"（持续高 G 油压课题），油温 &gt;120°C 立即慢车圈。</li>
+</ol>
+</section>
+
+<section id="compliance">
+<h2>6. 年检合规对照总表（速查）</h2>
+<table>
+<tr><th>改装项</th><th>现行年检</th><th>需要手续</th><th>备注</th></tr>
+<tr><td>改色/改色膜（&gt;30% 车身）</td><td><span class="check">✅ 可过</span></td><td>10 日内变更登记</td><td>禁特种配色/镜面反光</td></tr>
+<tr><td>贴纸拉花 ≤30%</td><td><span class="check">✅</span></td><td>无</td><td>不遮挡车窗号牌</td></tr>
+<tr><td>同规格换轮毂式样</td><td><span class="check">✅</span></td><td>30 日内变更备案</td><td>轮胎规格不能变</td></tr>
+<tr><td>改轮胎规格（17 寸赛道组）</td><td><span class="no">❌ 规格须与登记相符</span></td><td>年检前换回街组</td><td>可拆轮组是正解</td></tr>
+<tr><td>性能街胎/半热熔（同规格）</td><td><span class="check">✅</span></td><td>无</td><td>花纹同轴一致即可</td></tr>
+<tr><td>绞牙避震（克制降低）</td><td><span class="check">✅ 不检查</span></td><td>新规生效后或须授权店</td><td>勿趴地</td></tr>
+<tr><td>防倾杆/顶吧/李子串/衬套</td><td><span class="check">✅ 不检查</span></td><td>保险告知</td><td>—</td></tr>
+<tr><td>刹车油/钢喉/赛道皮</td><td><span class="check">✅ 不检查</span></td><td>无</td><td>赛道皮平时换回街皮</td></tr>
+<tr><td>大四活塞卡钳</td><td><span class="check">✅ 不检查</span></td><td>保险告知</td><td>轮胎规格不变</td></tr>
+<tr><td>进气风格/冬菇</td><td><span class="check">✅ 不检查</span></td><td>无</td><td>—</td></tr>
+<tr><td>中尾段排气（保三元）</td><td><span class="check">✅ 排放可过</span></td><td>保留原厂排气备用</td><td>新规目视消声器完整性；阀门款关阀</td></tr>
+<tr><td>高流量三元/直通头段</td><td><span class="no">❌ 排放必挂+违法</span></td><td>—</td><td>别碰</td></tr>
+<tr><td>ECU 一阶（温和+保三元）</td><td><span class="warn">⚠️ 排放实测一般过，法律灰区</span></td><td>可逆（刷回原厂）</td><td>卖车前还原</td></tr>
+<tr><td>涡轮/二阶头段</td><td><span class="no">❌</span></td><td>—</td><td>备注区</td></tr>
+<tr><td>前铲/大尾翼/宽体</td><td><span class="no">❌ 外形对照片</span></td><td>年检前拆</td><td>选快拆/贴款</td></tr>
+<tr><td>桶椅/四点式</td><td><span class="warn">⚠️ 无硬检查但属二类（征求意见稿）</span></td><td>保留原厂位</td><td>赛道季互换</td></tr>
+<tr><td>行李架 ≤30cm/踏步/格栅/保险杠式样</td><td><span class="check">✅</span></td><td>30 日内备案</td><td>—</td></tr>
+</table>
+</section>
+
+<section id="budget">
+<h2>7. 预算三档（行情参考价）</h2>
+<table>
+<tr><th>档</th><th>内容</th><th>合计</th></tr>
+<tr><td><b>A 先跑再说</b></td><td>S0 全套（MX72+RBF660+钢喉+拖车钩+5W-30）+ 定位 + 街胎 PS4S</td><td>~¥1.2–1.8 万</td></tr>
+<tr><td><b>B 走街赛道双修</b></td><td>A + TEIN/Sachs 级绞牙 + Cusco 防倾杆 + 可调李子串 + 顶吧 + 中尾段（保三元）+ EcuTek 一阶</td><td>+¥2.5–5 万 → 累计 ~¥4–6.5 万</td></tr>
+<tr><td><b>C 年度赛道认真版</b></td><td>B + 17×8.5J 轮组 + AD09 245/40R17 + 赛道专用皮（轮换）+ 油冷 + 双表 + 拖车救援包</td><td>+¥2.5–4 万 → 累计 ~¥7–10.5 万</td></tr>
+<tr><td>单列</td><td>避震升 Öhlins DFV（B→C 档可选差价）</td><td>+¥1.3–2 万</td></tr>
+</table>
+<blockquote>缩减建议：S3 顶吧拉杆最后买（增益最小）；S4 进气可砍（收益最小）；<b>S0 和 S1 永远不砍</b>。</blockquote>
+</section>
+
+<section id="sources">
+<h2>8. 信息来源</h2>
+<ul>
+<li>GB 38900-2020 外形/轮胎检验口径 + 164 号令备案清单：机动车检验标准（外形检验篇）、检测行业年审通关指引（jiance.cn 2025-11）</li>
+<li>《汽车改装管理办法（征求意见稿）》43 项清单：工信部 2026-11-13（中国青年报/钱江晚报、车市独家、汽车之家车家号解读）</li>
+<li>排放新规 GB 18285-2018 修改单（2026-08-01 施行）：yoojia 年检新规解析</li>
+<li>FA24 赛道油压问题与油底壳方案：autoblog、Bulletproof Automotive（Verus 油底壳）</li>
+<li>赛道日准备（皮/油/定位/流程）：GT86|BRZ wiki「Track」（timurrrr，2024-12 版）</li>
+<li>ZD8/ZN8 轮毂 fitment：APEX Race Parts 官方指南、VALINO（PCD100 专用轮系）</li>
+<li>双用途刹车皮讨论：gr86.org「Trying to Choose Brake Pads」「Brake Pad/Caliper Bias」</li>
+<li>FA24 动力改装收益：ThreePiece.us ZD8 Build Guide、Nashville Performance（tune +20–30hp）</li>
+<li>国内行情：懂车帝 BRZ 车友圈（改装计划书/涡轮案例）、汽车之家 86/BRZ 论坛（避震口碑）、58 汽车赛道玩家四步走、86/BRZ 商家 ECU 特调行情（2026-08）、淘宝 Cusco/底盘件行情</li>
+<li>排气选型：Yahoo!カービュー ZD8 排气 QA（HKS Legamax / Fujitsubo / 柿本改）</li>
+<li>赛道日费用与场地：虎扑赛道日保险帖、GT Show V1 赛道活动指南（2025-05）</li>
+<li>保险判例：新浪财经（北京西城法院改装险案）、太平洋保险官网案例（2025-09）</li>
+</ul>
+</section>
+
+<footer>brz-tune · v1.0 · 2026-12-02 · 生成于 brz-diy 子项目体系 · MD 源：docs/brz-tune-solution.md</footer>
+</main>
+<script>
+const links=[...document.querySelectorAll('#nav a')];
+links.forEach(a=>a.addEventListener('click',()=>{links.forEach(x=>x.classList.remove('active'));a.classList.add('active');}));
+const secs=[...document.querySelectorAll('section[id]')];
+addEventListener('scroll',()=>{
+  let cur=secs[0].id;
+  for(const s of secs){if(s.getBoundingClientRect().top<120)cur=s.id;}
+  links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+cur));
+},{passive:true});
+</script>
+</body>
+</html>

@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BRZ 隔音+音响三阶段方案书 v1.3</title>
+<style>
+  :root{
+    --bg:#0d1117; --bg2:#161b22; --panel:#1c2230; --line:#2d333b;
+    --txt:#d6deeb; --dim:#8b98a9; --acc:#58a6ff; --acc2:#3fb950; --warn:#e3b341; --bad:#f85149;
+    --code:#0a0e14;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+  a{color:var(--acc);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{display:flex;max-width:1280px;margin:0 auto}
+  nav{position:sticky;top:0;align-self:flex-start;width:250px;flex-shrink:0;height:100vh;overflow-y:auto;padding:24px 16px;border-right:1px solid var(--line);font-size:.85rem}
+  nav h3{color:var(--dim);font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;margin:18px 0 6px}
+  nav a{display:block;color:var(--dim);padding:4px 8px;border-radius:6px}
+  nav a:hover{background:var(--bg2);color:var(--txt);text-decoration:none}
+  main{flex:1;min-width:0;padding:32px 40px 120px}
+  h1{font-size:1.9rem;margin:.2em 0}
+  h2{font-size:1.45rem;margin-top:2.2em;padding-top:.6em;border-top:1px solid var(--line)}
+  h3{font-size:1.1rem;margin-top:1.6em}
+  .sub{color:var(--dim);margin-bottom:2em}
+  .tag{display:inline-block;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:2px 12px;font-size:.8rem;color:var(--acc);margin-right:8px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:16px 0}
+  .ok{border-left:4px solid var(--acc2)}
+  .warn{border-left:4px solid var(--warn)}
+  .bad{border-left:4px solid var(--bad)}
+  .info{border-left:4px solid var(--acc)}
+  code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.92rem}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:var(--bg2);color:var(--acc)}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  blockquote{background:var(--panel);border-left:4px solid var(--acc);border-radius:0 10px 10px 0;padding:12px 18px;margin:16px 0;color:var(--txt)}
+  blockquote p{margin:.4em 0}
+  del{color:var(--dim)}
+  hr{border:none;border-top:1px solid var(--line);margin:2.2em 0}
+  ul,ol{padding-left:1.4em}
+  li{margin:.35em 0}
+  small{color:var(--dim)}
+  .home{display:inline-block;margin-bottom:18px;color:var(--dim)}
+  @media(max-width:900px){nav{display:none}main{padding:24px 18px 80px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a class="home" href="../../index.html">← brz-diy 主入口</a>
+  <h3>章节</h3>
+  <a href="#s1">0. TL;DR</a>
+  <a href="#s2">1. 背景与目标</a>
+  <a href="#s3">2. 原车音响系统核实（调研结论）</a>
+  <a href="#s4">3. 隔音方案</a>
+  <a href="#s5">4. 音响三阶段</a>
+  <a href="#s6">5. 预算汇总（DIY 口径，店工另计）</a>
+  <a href="#s7">6. DIY 施工难度评估（个人施工口径，2026-12-02 追加）</a>
+  <a href="#s8">7. 实车待核验清单（下单前必查）</a>
+  <a href="#s9">8. 参考资料</a>
+</nav>
+<main>
+<div id="root"><h1>BRZ Audio &amp; Soundproof 方案书 — 隔音升级 + 音响三阶段升级</h1>
+<blockquote>
+<p>版本 v1.3 · 2026-12-02 调研定稿（同日四轮修订：①乐趣优先不换胎 ②重量放宽为"克制即可" ③补充个人 DIY 施工口径 ④双门 2+2 后座常翻折特化 + 各批次成熟先例标注）· 状态：方案阶段（含实车待核验项）
+适用车型：2026 款 Subaru BRZ（ZD8，中国版，按 <strong>6 喇叭</strong>配置编写——以实车核验为准）
+与 <code>brz-can/</code>、<code>brz-auto-fold/</code> 完全独立，不共用电控/线束。</p>
+</blockquote>
+<hr>
+<h2 id="s1">0. TL;DR</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>减配的 2 个喇叭</td>
+<td><strong>仪表台 9cm 中音 ×2</strong>（6 喇叭版 vs 8 喇叭高配的唯一差异；原孔位，国内车主实证可装回）</td>
+</tr>
+<tr>
+<td>音响路线</td>
+<td>三阶段：① 原厂补装 2 中音（~¥500–1500）→ ② 换前门喇叭 + 四门隔音 → ③ DSP 功放</td>
+</tr>
+<tr>
+<td>车门隔音</td>
+<td><strong>必做</strong>，且是阶段 ② 的前置——不先止震，换喇叭白换（门板共振吃掉中低频）</td>
+</tr>
+<tr>
+<td>地板隔音</td>
+<td><strong>第三批可选</strong>：为 NVH（路噪）不为音响；方案成熟（丁基止震板 60–70% 覆盖 + 吸音棉），增重 10–15kg。门+轮拱+后备箱做完、听感评估后再决定——要局部版<strong>首选"后排区域版"</strong>（不拆前排座椅，契合双门后座常放倒场景，见 §3.5）</td>
+</tr>
+<tr>
+<td>路噪主手段</td>
+<td>轮拱内衬 + 后备箱（用户不换轮胎，胎噪只能从传导路径治理）</td>
+</tr>
+<tr>
+<td>最大技术坑</td>
+<td>原车喇叭 <strong>2Ω</strong>（主机内置功放按 2Ω 设计）；直推换 4Ω 喇叭会小声约 3dB</td>
+</tr>
+<tr>
+<td>重量口径</td>
+<td><strong>克制即可，不设硬上限（用户 2026-12-02）</strong>：默认路线 ~10–16kg 可接受；加地板全铺封顶 ~15–20kg；全车录音室级（顶棚/防火墙，25kg+）仍不做</td>
+</tr>
+<tr>
+<td>DIY 施工</td>
+<td>全程个人 DIY 可行（用户口径）：门板/轮拱后备箱/①/②/③-PnP 均 ★★☆–★★★；<strong>地板全铺与通用 DSP 布线建议外包</strong>（见 §6）</td>
+</tr>
+<tr>
+<td>双门 2+2 场景</td>
+<td><strong>后排 60:40 分折、经常放倒（用户使用场景）</strong>：后部区域施工不用拆前排；材料全藏原厂饰件之下不抬面；备胎槽凹坑防进水只铺不贴；所有批次均有 BRZ/GR86 实车先例（§6.4）</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="s2">1. 背景与目标</h2>
+<p>BRZ ZD8 出厂隔音极少（车主戏称"BRZ 的口号就是我们没有隔音"），路噪是社区公认短板；中国版 26 款按配置少 2 个仪表台中音，主机为原厂车机。</p>
+<p><strong>目标：</strong>
+- 音响三阶段升级（补原厂 → 换喇叭 → DSP），每阶段独立可用、不返工
+- 隔音与音响节奏配套：门板隔音随阶段 ②；NVH 增量项（轮拱/后备箱）按听感分步加
+- <strong>乐趣优先（用户 2026-12-02 定下的约束）</strong>：在不降低驾驶乐趣的前提下优化隔音。落地为——① 重量<strong>克制即可、不设硬上限</strong>：默认路线 ~10–16kg 没问题，加地板全铺封顶 ~15–20kg；止震板全贴车身低处，重心影响可忽略；② 不换轮胎；③ 保留声浪：不动防火墙/机舱/排气路径，机械声照旧（座舱变安静后声浪相对反而更清楚）
+- 轻量化取向：优先黑色低密度止震板（车主经验：黄色高端板密度大、增重明显）
+- 安装尽量可逆：阶段 ①③ 走对插，不剪原厂线</p>
+<p><strong>非目标：</strong>
+- 不做顶棚/防火墙/A·B 柱的"录音室级"全车隔音（工时收益比崩坏，全车增重 15–20kg 伤操控）
+- <strong>不换静音胎</strong>（用户明确否决：抓地/胎感是 BRZ 乐趣的一部分；胎噪改由轮拱+后备箱路径治理）
+- 不换主机</p>
+<hr>
+<h2 id="s3">2. 原车音响系统核实（调研结论）</h2>
+<h3 id="h3-0">2.1 喇叭配置表（丰田官方 FAQ，GR86 与 BRZ 同平台同配置体系）</h3>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>8 喇叭（高配+功放）</th>
+<th>6 喇叭（普通版）</th>
+<th>2 喇叭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>前门</td>
+<td>16cm 全频 ×2</td>
+<td>16cm 全频 ×2</td>
+<td>16cm 全频 ×2</td>
+</tr>
+<tr>
+<td>仪表台高音</td>
+<td>2.5cm ×2</td>
+<td>2.5cm ×2</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>仪表台中音</strong></td>
+<td><strong>9cm ×2</strong></td>
+<td><strong>—（即减配的 2 个）</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>后轮拱饰板</td>
+<td>9cm ×2</td>
+<td><strong>6.5cm ×2</strong>（小喇叭）</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>来源：<a href="https://toyota.jp/faq/show/6753.html" target="_blank" rel="noopener">丰田官方 FAQ（GR86 口径/W数/位置）</a>。26 款北美/加拿大版印证：基础版 6 喇叭，Sport-tech/tS 为 8 喇叭+功放（<a href="https://pr.subaru.ca/WebPage.aspx?WebSiteID=278&amp;WebPageID=26333&amp;Range=BRZ&amp;ModelYear=2026&amp;CarID=1587" target="_blank" rel="noopener">Subaru Canada 2026</a>）；中国版高配 8 喇叭+功放（易车车型库口径）。</p>
+<h3 id="h3-1">2.2 8 喇叭系统接线拓扑（gr86.org 社区逆向数据）</h3>
+<ul>
+<li>仪表台中音 ∥ 仪表台高音 → 主机前声道（同通道并联）</li>
+<li>后轮拱中音 → 主机后声道</li>
+<li>前门低音 ← 后备箱独立 2 通道功放（信号取自仪表台高音的全频输出）</li>
+</ul>
+<p>来源：<a href="https://www.gr86.org/threads/2022-gr86-premium-brz-limited-8-speaker-audio-system-upgrade-data-and-diy-path.9847/" target="_blank" rel="noopener">gr86.org 8-Speaker 升级数据帖</a>。</p>
+<p><strong>对本方案的含义：</strong> 阶段 ① 补装中音 = 从高音线并联最省事（与原厂拓扑一致），需串无极性电容做高通；阶段 ③ 上 DSP 时前声场全部重新规划。</p>
+<h3 id="h3-2">2.3 关键坑：2Ω 阻抗</h3>
+<ul>
+<li>2024 款 BRZ 车主实测：前门为中音低音单元 <strong>2Ω</strong>、标称 16cm 实际开口约 6.75"， aftermarket 6.5" 需适配圈（<a href="https://www.caraudioforums.com/threads/question-for-those-that-have-sound-deadened-car-doors-to-improve-mid-range-woofer-sound.616570/" target="_blank" rel="noopener">caraudioforums 帖</a>）</li>
+<li>原车主机内置功放按 2Ω 调校：换 4Ω 喇叭 ≈ 音量 −3dB；低音量下尚可，大音量才暴露。<strong>阶段 ② 优先选 2Ω 单元，或接受等阶段 ③ DSP 推</strong></li>
+</ul>
+<h3 id="h3-3">2.4 阶段 ① 件号与线束（含待核验项）</h3>
+<ul>
+<li>仪表台中音件号族：<code>86301CA140</code>（2022+ 右侧，<a href="https://www.ebay.com/itm/125892832936" target="_blank" rel="noopener">eBay 拆车件实例 ~$25</a>）；一代为 <code>86301CA150</code>。<strong>26 款中国版对应件号待斯巴鲁 EPC 核实</strong></li>
+<li>国内车主实证：前挡中音减配、<strong>原孔位安装</strong>，最终做成"前挡下 4 单元 + 前门 2 + 后 2"（<a href="https://club.autohome.com.cn/bbs/thread/7a190adbf43524b5/105479892-1.html" target="_blank" rel="noopener">汽车之家车主帖</a>）</li>
+<li><strong>待实车核验：6 喇叭车仪表台中音位是否有预埋插头</strong>（拆仪表台两侧饰板看）。有 → 纯对插；无 → 从高音线并接 + 串电容</li>
+</ul>
+<hr>
+<h2 id="s4">3. 隔音方案</h2>
+<h3 id="h3-4">3.1 原理：先止震、后吸音</h3>
+<p>钣金是"鼓面"，胎噪路噪激起共振 → 低频轰鸣。<strong>止震板</strong>（丁基胶+铝箔，CLD）加质量与阻尼让钣金懒得动；<strong>吸音棉</strong>（聚酯纤维/CCF）吸收透过后的中高频。只做其一效果都打折，复合结构是所有成熟方案的公约数（<a href="https://world.taobao.com/lang/zh-tw/shopping-guide/2031817929263153152.htm" target="_blank" rel="noopener">隔音攻略综述</a>）。</p>
+<h3 id="h3-5">3.2 车门隔音（阶段 ② 前置，必做）</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>撕门板防水膜（原厂丁基用"胶球蘸粘法"整块撕，比溶剂干净——<a href="https://minkara.carview.co.jp/userid/2560385/car/2112424/7024038/note.aspx" target="_blank" rel="noopener">ZD8 施工实例</a>）</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>外皮（车门外钣金内侧）满贴或 &gt;70%</strong> + 内钣金加强梁之间贴块</td>
+</tr>
+<tr>
+<td>3</td>
+<td>内钣金检修大孔用铝皮/硬质隔音垫 + 丁基胶密封（把门腔变成密闭箱体，中低频立刻扎实）</td>
+</tr>
+<tr>
+<td>4</td>
+<td>全部脱脂后施工，滚轮压实排空气</td>
+</tr>
+<tr>
+<td>5</td>
+<td>可选：门框密封条（B 柱/门周），降风噪</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>材料 ~¥400–800（四门），增重 ~4–6kg，DIY 工时 3–4h</li>
+<li>效果实证（ZD8 车主）：共振阈值明显提升，之前不敢开大的音量段可开，高低频分离变好</li>
+</ul>
+<h3 id="h3-6">3.3 轮拱 + 后备箱（不换胎前提下的胎噪主手段，不拆座椅）</h3>
+<ul>
+<li>四轮拱内衬 + 后备箱侧围/轮罩贴止震板，后备箱加一层吸音棉</li>
+<li>不换轮胎（用户约束），胎噪治理只剩传导路径：轮拱是胎噪进舱的第一通道，备胎槽/后轮罩是低频轰鸣的共振腔——这两处是小重量大收益的位置</li>
+<li>想再压重量可用 CCF 闭孔棉/气凝胶垫替代部分 CLD（贵但每平米轻一半以上，<a href="https://mcaudio.shop/blogs/news/%F0%9F%9A%97-toyota-gr86-sound-system-upgrade-full-soundproofing-by-mc-audio" target="_blank" rel="noopener">MC Audio 全车案例</a>即用气凝胶衬层）</li>
+<li>增重 ~4–6kg</li>
+</ul>
+<h3 id="h3-7">3.4 地板专题：有没有必要？（直接回答）</h3>
+<p><strong>结论（v1.3 版）：为音响不必要；为路噪属第三批可选。门+轮拱+后备箱批次做完先听感评估——轮拱+备胎槽治理后路噪可能已经够用；仍不满意，先上"后排区域版"局部隔音（不用拆前排座椅，见 §3.5），还不够再考虑全铺。静音胎不在选项内（用户否决）。</strong></p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>评估</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>对音响的帮助</td>
+<td><strong>低</strong>。声场主力在前门/仪表台，地板只影响低频驻波，轮拱+后备箱已覆盖大半路噪路径</td>
+</tr>
+<tr>
+<td>对路噪的帮助</td>
+<td><strong>中</strong>。粗糙沥青路的低频轰鸣明显改善（车主主观"降 70%"为个案体感，理性预期 20–40%）；平整路面提升有限</td>
+</tr>
+<tr>
+<td>成熟度</td>
+<td><strong>成熟</strong>。标准三层工艺：① 2.0–2.5mm 纯丁基止震板，覆盖 60–70%，重点铺前排脚踏斜坡+中央通道+钣金凸起（<a href="https://www.hilltonic.com.cn/qccs/202610/205619.html" target="_blank" rel="noopener">底盘隔音工艺示例</a>）② 上方铺 15–20mm 阻燃聚酯吸音棉（地毯之下整块平铺、接缝搭接）③ 丁基胶封堵线束孔/钣金拼缝</td>
+</tr>
+<tr>
+<td>工时</td>
+<td>DIY 6–10h：拆两排座椅+中通道+地毯（<strong>拆座椅前断电，座椅侧有气囊线束</strong>），卡扣易断需备件</td>
+</tr>
+<tr>
+<td>成本</td>
+<td>材料 ¥800–1500；店施工工费另计（¥2000–4000 级）</td>
+</tr>
+<tr>
+<td>代价</td>
+<td>增重 10–15kg、地毯复位不严会异响/窜风、潮湿地区海绵垫层注意防霉</td>
+</tr>
+</tbody>
+</table>
+<p><strong>轻量局部版（与全铺二选一）</strong>：<strong>首选后排区域版</strong>——后座椅下钣金 + 两侧后轮罩舱内侧 + 备胎槽，2.0mm 薄板 + 上覆 10mm CCF/气凝胶垫，增重 ~4–6kg，预期拿到全铺版约 1/3–1/2 收益（低频轰鸣主源就在后部），且<strong>不用拆前排座椅</strong>（gr86.org 车主实证"只拆后排+后饰板就够施工"）。前排脚踏斜坡作为可选加项（需拆前排座椅、断负极）。想省重量/少折腾选后排区域版，想要完整效果选全铺。</p>
+<p><del>先试静音胎</del>：用户明确否决（抓地/胎感是乐趣的一部分，不动轮胎）。留档备查：社区实证换静音胎确实能降路噪（<a href="https://www.torquenews.com/17992/subaru-brz-owners-may-have-found-solution-annoying-issue-car-has" target="_blank" rel="noopener">车主实测 PS4→马牌</a>；拆发动机下护板无效），但与本车定位冲突。</p>
+<h3 id="h3-8">3.5 双门 2+2 特化：后座经常放倒（2026-12-02 追加）</h3>
+<p>用户场景：双门 2+2，<strong>后排 60:40 分折（ZD8/GR86 规格一致，<a href="https://paultan.org/research/compare/subaru-brz-vs-toyota-gr86/#1" target="_blank" rel="noopener">规格对比</a>）且经常放倒</strong>。落地为四条约束 + 两个好消息：</p>
+<p><strong>约束：</strong>
+1. <strong>材料全藏原厂地毯/饰件之下</strong>，不抬面、不突出——放倒后就是货舱工况，露出材料会被货物压蹭、磨破
+2. <strong>备胎槽凹坑（行李舱地板之下）按可能进水处理</strong>：只铺不粘、或选闭孔耐水材料（CCF/气凝胶）——日本 ZD8 车主同款做法"行李舱下考虑进水只敷不贴"（<a href="https://cartune.co.jp/notes/Eer1xoTUsb" target="_blank" rel="noopener">CARTUNE 实例</a>）
+3. 后排椅背与货舱地板泡沫支撑块之间有<strong>织物挡片 + 五面白色塑料卡扣</strong>，拆装最烦、也是异响源——拆时标记位置别扔，复位后反复放倒检查异响（<a href="https://www.gr86.org/threads/sound-deadening-insulation-absorption.9825/page-4" target="_blank" rel="noopener">gr86.org 作业帖</a>）
+4. 60:40 折叠机构/锁扣/ISOFIX 一律不被材料覆盖或干涉</p>
+<p><strong>好消息：</strong>
+- 后排区域（后座椅下+后轮罩舱内侧+备胎槽）<strong>不用拆前排座椅即可施工</strong>——gr86.org 车主实证"只拆后排座椅+后部大饰板就够"（<a href="https://www.gr86.org/threads/sound-deadening-removed-front-seats.15420/" target="_blank" rel="noopener">threads/15420</a>）；日本车主单人次 6h（含学习曲线）
+- 经常放倒 = 后备箱噪音不经隔断直接进舱，<strong>后轮罩+备胎槽优先级进一步上调</strong>（本来就是不换胎前提的主手段）</p>
+<h3 id="h3-9">3.6 不做：顶棚 / 防火墙 / A·B 柱</h3>
+<p>全车"录音室级"（参考 <a href="https://mcaudio.shop/blogs/news/%F0%9F%9A%97-toyota-gr86-sound-system-upgrade-full-soundproofing-by-mc-audio" target="_blank" rel="noopener">MC Audio GR86 全车案例</a>：拆光内饰 6 天工时）对本车定位过重；增重 15–20kg 且重心上移，车主实测反馈"车没有以前飘逸"。</p>
+<hr>
+<h2 id="s5">4. 音响三阶段</h2>
+<h3 id="h3-10">阶段 ①：原厂补装 2× 仪表台 9cm 中音（对应"减配的 2 个"）</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BOM</td>
+<td>原厂/拆车中音 ×2（件号族 86301CA140，待 EPC 核实）；无极性电容 ×2（参考 270μF@2Ω → 分频点 ≈300Hz，一代车同方案）；对插端子/热缩管</td>
+</tr>
+<tr>
+<td>接线</td>
+<td>中音位有预埋插头 → 直插；无 → 与同侧高音并联后串电容（与原厂 8 喇叭拓扑一致）</td>
+</tr>
+<tr>
+<td>工时/预算</td>
+<td>1–2h；拆车件 ~¥400–600 含运，全新件询价（估计 ¥800–1500/对）</td>
+</tr>
+<tr>
+<td>可逆性</td>
+<td>完全可逆</td>
+</tr>
+<tr>
+<td>预期</td>
+<td>人声/乐器中频结像补全，前声场厚度立竿见影——6 喇叭缺中音是听感最明显的短板</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h3-11">阶段 ②：换前门喇叭（+可选后轮拱）+ 四门隔音</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>前门</td>
+<td>6.5" 中低音，<strong>优先 2Ω</strong>；配专车适配圈与对插线（美版参考 Metra 72-8104/72-8105，国内找专车线束）；带防水罩</td>
+</tr>
+<tr>
+<td>后轮拱</td>
+<td>6 喇叭版仅 6.5cm 小喇叭，升级价值低；要动就换 4"（美版车主用 Polk DB402 + 72-8105 实例），或留到阶段 ③</td>
+</tr>
+<tr>
+<td>隔音</td>
+<td>同批做 §3.2 四门（<strong>先隔音后换喇叭</strong>，顺序不能反）</td>
+</tr>
+<tr>
+<td>预算</td>
+<td>喇叭 ¥1500–5000/对（国产芬朗/JBL 到进口入门丹拿/摩雷），线圈辅料 ¥200–400</td>
+</tr>
+<tr>
+<td>选型参考</td>
+<td>国内车主实战：预算内丹拿人声好、歌德低频好、芬朗性价比（<a href="https://club.autohome.com.cn/bbs/thread/7a190adbf43524b5/105479892-1.html" target="_blank" rel="noopener">汽车之家帖</a>）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h3-12">阶段 ③：DSP 功放</h3>
+<table>
+<thead>
+<tr>
+<th>路线</th>
+<th>内容</th>
+<th>代价</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A：专车 PnP</td>
+<td>Beat-Sonic Encore X：<strong>6 喇叭车 = ENX-T110，8 喇叭车 = ENX-T106</strong>（两款不通用，<a href="https://www.beatsonicusa.com/blogs/articles/gr86-and-brz-dsp-amp-6-speaker-or-8-speaker-kit" target="_blank" rel="noopener">官方说明</a>）；对插原厂线束，保留原车机，自带 PC 调音软件；JDM 另有 TOON DSP-S201</td>
+<td>约数千元级，以代理报价为准；调音自由度低于通用 DSP</td>
+</tr>
+<tr>
+<td>B：通用 DSP</td>
+<td>8 音度/歌剧世家/来福等 + 功放布线，可做 8 路全主动（国内车主案例即此路线）</td>
+<td>需剪线/布线，可逆性差；安装+调音工费 ¥1000–2000+</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>前置条件：四门隔音已完成（否则调试基于共振钣金，白调）</li>
+<li>阶段 ③ 才考虑功放与低音：副驾座椅下有<strong>预留扁平低音炮位</strong>（车主帖实证），想补低频不动后备箱</li>
+<li>原厂 8 喇叭拓扑里前门低音走后备箱独立功放——若届时上 DSP，建议前声场整组重新布线，绕开原厂迁回走线</li>
+</ul>
+<hr>
+<h2 id="s6">5. 预算汇总（DIY 口径，店工另计）</h2>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>内容</th>
+<th>预算</th>
+<th>增重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>隔音-门</td>
+<td>四门止震+密封</td>
+<td>¥400–800</td>
+<td>4–6kg</td>
+</tr>
+<tr>
+<td>隔音-NVH</td>
+<td>轮拱+后备箱</td>
+<td>¥500–1000</td>
+<td>4–6kg</td>
+</tr>
+<tr>
+<td>（可选）隔音-地板·全铺</td>
+<td>三层工艺（拆两排座椅）</td>
+<td>¥800–1500</td>
+<td>10–15kg</td>
+</tr>
+<tr>
+<td>（可选）隔音-地板·后排区域版</td>
+<td>后座椅下+后轮罩内侧+备胎槽，薄板+气凝胶垫（不拆前排）</td>
+<td>¥600–1200</td>
+<td>4–6kg</td>
+</tr>
+<tr>
+<td><strong>默认路线合计</strong></td>
+<td>门+轮拱后备箱+①+②+③</td>
+<td><strong>≈ ¥6100–16700</strong></td>
+<td><strong>10.5–16.5kg（克制口径内）</strong></td>
+</tr>
+<tr>
+<td><strong>全做上限</strong></td>
+<td>默认 + 地板全铺</td>
+<td><strong>≈ ¥6900–18200</strong></td>
+<td><strong>~15–20kg 封顶，不再加码</strong></td>
+</tr>
+<tr>
+<td>①</td>
+<td>原厂中音 ×2 + 电容</td>
+<td>¥500–1500</td>
+<td>~0.5kg</td>
+</tr>
+<tr>
+<td>②</td>
+<td>前门喇叭对 + 适配圈线束</td>
+<td>¥1700–5400</td>
+<td>~1kg</td>
+</tr>
+<tr>
+<td>③</td>
+<td>DSP（路线 A）或通用 DSP+调音</td>
+<td>¥3000–8000</td>
+<td>1–3kg</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="s7">6. DIY 施工难度评估（个人施工口径，2026-12-02 追加）</h2>
+<blockquote>
+<p>用户约束：个人 DIY，施工难度是硬指标。总原则：<strong>卡扣的事故率 &gt; 技术难度</strong>；先门板练手再往后推进；碰座椅/气囊一律先断负极等 10 分钟。</p>
+</blockquote>
+<h3 id="h3-13">6.1 分项难度表</h3>
+<table>
+<thead>
+<tr>
+<th>批次/项目</th>
+<th>难度</th>
+<th>单人工时</th>
+<th>关键难点</th>
+<th>DIY 结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>四门隔音</td>
+<td>★★☆</td>
+<td>3–4h</td>
+<td>门板卡扣脆（备一包扣件）；旧防水膜丁基清理</td>
+<td>✅ 推荐作为第一个练手项目</td>
+</tr>
+<tr>
+<td>阶段① 仪表台中音</td>
+<td>★★☆</td>
+<td>1–2h</td>
+<td>仪表台两侧饰板卡扣；无预埋插头时需并线（焊+热缩）</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>轮拱+后备箱</td>
+<td>★★☆</td>
+<td>3–5h</td>
+<td>内衬板卡扣多、蹲矮位累人；主战场是<strong>舱内侧轮罩钣金</strong>（后备箱内可见），不用举车</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>阶段② 换前门喇叭</td>
+<td>★★★</td>
+<td>2–3h/门</td>
+<td>适配圈固定、焊接/压接、防水罩复位、门板二次拆装</td>
+<td>✅（会烙铁即可）</td>
+</tr>
+<tr>
+<td>阶段③ PnP DSP（路线A）</td>
+<td>★★☆</td>
+<td>1–2h+调音</td>
+<td>对插藏线；PC 调音软件要啃文档</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>阶段③ 通用 DSP（路线B）</td>
+<td>★★★★</td>
+<td>1–2 天</td>
+<td>布线进后备箱、取电、剪原厂线、主动分频调音门槛高</td>
+<td>⚠️ 店装+店调，DIY 只做后期调音迭代</td>
+</tr>
+<tr>
+<td>地板·后排区域版</td>
+<td>★★☆</td>
+<td>3–6h</td>
+<td>不拆前排座椅（gr86.org 实证）；泡沫块+织物挡片五面卡扣复位是主要坑</td>
+<td>✅ 推荐（契合后座常放倒场景）</td>
+</tr>
+<tr>
+<td>地板·前排斜坡加项</td>
+<td>★★★</td>
+<td>2–3h</td>
+<td>拆前排座椅：<strong>先断负极等 10 分钟</strong>（侧气囊/预紧器插头）</td>
+<td>✅ 可选</td>
+</tr>
+<tr>
+<td>地板·全铺</td>
+<td>★★★★</td>
+<td>6–10h</td>
+<td>两排座椅+地毯全拆，单人纯体力；复位异响/窜风风险</td>
+<td>⚠️ 建议外包或两人一天</td>
+</tr>
+</tbody>
+</table>
+<h3 id="h3-14">6.2 工具清单（一次备齐 ~¥300–500）</h3>
+<ul>
+<li>尼龙内饰撬棒套装 + <strong>备用卡扣包</strong>（丰田/斯巴鲁通用扣件 ¥20–50，易断件提前买）</li>
+<li>丁基滚轮（压止震板必备）、异丙醇脱脂剂、无尘布</li>
+<li>美工刀/剪刀、热风枪（低温烘烤让止震板过拐角服帖）</li>
+<li>万用表（阶段①找线验极性）、压线钳+热缩管、电烙铁（可选）</li>
+<li>扭矩扳手（座椅螺栓复位按标准扭矩）</li>
+</ul>
+<h3 id="h3-15">6.3 DIY 安全红线</h3>
+<ol>
+<li><strong>碰座椅先断电</strong>：断开负极等 ≥10 分钟再拔座椅插头（侧气囊/安全带预紧器）</li>
+<li>不剪原厂线：阶段①③全部对插/并接，保持可逆</li>
+<li>饰板"听到咔声就停手"：多半卡扣没对位，别硬撬</li>
+<li>贴板前必脱脂，否则丁基不粘等于白干</li>
+<li>轮拱作业不举车：主战场是舱内侧轮罩，外侧轮衬加棉属锦上添花（需卸轮，可选）</li>
+</ol>
+<h3 id="h3-16">6.4 成熟先例（BRZ/GR86 专属口径，2026-12-02 追加）</h3>
+<blockquote>
+<p>回答"有没有人干成过"：<strong>每个批次都有 ZD8/FT86 实车先例，没有从零摸索项</strong>。唯一成熟度偏弱点是阶段 ① 件号对 26 款中国版的适配，已列入 §7 核验清单。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>批次</th>
+<th>BRZ/GR86 实车先例</th>
+<th>成熟度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>四门隔音</td>
+<td><a href="https://minkara.carview.co.jp/userid/2560385/car/2112424/7024038/note.aspx" target="_blank" rel="noopener">minkara ZD8 门板实例</a>；caraudioforums 2Ω 实测帖；社区海量门板作业</td>
+<td>★★★★★</td>
+</tr>
+<tr>
+<td>轮拱+后备箱</td>
+<td><a href="https://cartune.co.jp/notes/Eer1xoTUsb" target="_blank" rel="noopener">CARTUNE ZD8 后部隔音（单人次 6h，行李舱下只敷不贴）</a>；<a href="https://www.detcibelovnet.kibercar.com/portfolio/subaru-brz-shumoizolyatsiya-materialami-comfort-mat-i-stp/" target="_blank" rel="noopener">俄罗斯店头 Comfort Mat+STP 全车案例</a>；<a href="https://mcaudio.shop/blogs/news/%F0%9F%9A%97-toyota-gr86-sound-system-upgrade-full-soundproofing-by-mc-audio" target="_blank" rel="noopener">MC Audio GR86 全车</a></td>
+<td>★★★★★</td>
+</tr>
+<tr>
+<td>地板·后排区域</td>
+<td><a href="https://www.gr86.org/threads/sound-deadening-insulation-absorption.9825/page-4" target="_blank" rel="noopener">gr86.org 后排拆装作业（含泡沫块扣件坑）</a>、<a href="https://www.gr86.org/threads/sound-deadening-removed-front-seats.15420/" target="_blank" rel="noopener">不拆前排实证</a>；后排拆装生态成熟（<a href="https://ansixauto.com/2022-brz-gr86-frs-gt86-rear-seat-delete/?setCurrencyId=1" target="_blank" rel="noopener">ansixauto 后排 delete 地毯成品</a>佐证）</td>
+<td>★★★★☆</td>
+</tr>
+<tr>
+<td>地板·全铺</td>
+<td>FT86 社区多篇拆地毯全车作业 + 国内三层工艺指南（§3.4）</td>
+<td>★★★★（流程成熟、耗时长）</td>
+</tr>
+<tr>
+<td>①中音补装</td>
+<td><a href="https://club.autohome.com.cn/bbs/thread/7a190adbf43524b5/105479892-1.html" target="_blank" rel="noopener">汽车之家同款车主原孔位装回</a>；件号族 86301CA140</td>
+<td>★★★☆（件号待 EPC 核）</td>
+</tr>
+<tr>
+<td>②换门喇叭</td>
+<td>2Ω/6.75" 开口实测 + Metra 适配圈实例</td>
+<td>★★★★</td>
+</tr>
+<tr>
+<td>③PnP DSP</td>
+<td><a href="https://www.beatsonicusa.com/blogs/articles/gr86-and-brz-dsp-amp-6-speaker-or-8-speaker-kit" target="_blank" rel="noopener">Beat-Sonic 官方 6/8 喇叭分款</a>；国内 8 路全主动案例</td>
+<td>★★★★★</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="s8">7. 实车待核验清单（下单前必查）</h2>
+<ul>
+<li>[ ] 自己是 6 还是 8 喇叭：数仪表台（6 喇叭只有高音位无中音位喇叭）</li>
+<li>[ ] 仪表台中音孔位有无预埋插头（拆仪表台两侧饰板）</li>
+<li>[ ] <code>86301CA140</code> 对 26 款中国版的适配（斯巴鲁 EPC/4S 查件号）</li>
+<li>[ ] 前门喇叭实测阻抗与开口尺寸（拆门板时量）</li>
+<li>[ ] 主机后级：几声道、是否已带后备箱功放（高配 8 喇叭有）</li>
+<li>[ ] 地板原厂隔音层现状（若做 NVH 批次，拆后座时顺手确认）</li>
+<li>[ ] 后排 60:40 放倒实测：复位后反复放倒无异响（泡沫块+织物挡片五面卡扣是薄弱点，§3.5）</li>
+<li>[ ] 备胎槽凹坑有无积水/渗水痕迹（决定该区域"只铺不贴"还是正常贴）</li>
+</ul>
+<hr>
+<h2 id="s9">8. 参考资料</h2>
+<ul>
+<li><a href="https://toyota.jp/faq/show/6753.html" target="_blank" rel="noopener">丰田官方 FAQ：GR86 喇叭口径/W数/位置（8/6/2 喇叭配置表）</a></li>
+<li><a href="https://www.gr86.org/threads/2022-gr86-premium-brz-limited-8-speaker-audio-system-upgrade-data-and-diy-path.9847/" target="_blank" rel="noopener">gr86.org：8 喇叭系统拓扑与升级数据汇总帖</a></li>
+<li><a href="https://www.beatsonicusa.com/blogs/articles/gr86-and-brz-dsp-amp-6-speaker-or-8-speaker-kit" target="_blank" rel="noopener">Beat-Sonic：6 喇叭 ENX-T110 / 8 喇叭 ENX-T106 DSP 套件说明</a></li>
+<li><a href="https://club.autohome.com.cn/bbs/thread/7a190adbf43524b5/105479892-1.html" target="_blank" rel="noopener">汽车之家车主帖：26 款同款前挡中音减配、原孔位装回 + DSP 8 路全主动实战</a></li>
+<li><a href="https://minkara.carview.co.jp/userid/2560385/car/2112424/7024038/note.aspx" target="_blank" rel="noopener">minkara：ZD8 门板止震施工与效果</a></li>
+<li><a href="https://www.hilltonic.com.cn/qccs/202610/205619.html" target="_blank" rel="noopener">底盘/地板隔音三层工艺与覆盖标准</a></li>
+<li><a href="https://world.taobao.com/lang/zh-tw/shopping-guide/2031817929263153152.htm" target="_blank" rel="noopener">隔音止震+吸音黄金组合与预算分级</a></li>
+<li><a href="https://www.torquenews.com/17992/subaru-brz-owners-may-have-found-solution-annoying-issue-car-has" target="_blank" rel="noopener">BRZ 路噪抱怨与轮胎实证（torquenews）</a></li>
+<li><a href="https://pr.subaru.ca/WebPage.aspx?WebSiteID=278&amp;WebPageID=26333&amp;Range=BRZ&amp;ModelYear=2026&amp;CarID=1587" target="_blank" rel="noopener">Subaru Canada 2026 BRZ：6/8 喇叭分配置表</a></li>
+<li><a href="https://www.gr86.org/threads/premium-base-brz-audio-upgrade-guide.15091/" target="_blank" rel="noopener">gr86.org：基础版音响升级 DIY 全记录（含后 4"、Metra 72-8105）</a></li>
+<li><a href="https://www.ebay.com/itm/125892832936" target="_blank" rel="noopener">eBay：2022+ 仪表台中音拆车件 86301CA140</a></li>
+<li><a href="https://www.gr86.org/threads/sound-deadening-removed-front-seats.15420/" target="_blank" rel="noopener">gr86.org：后排区域隔音——不拆前排实证</a></li>
+<li><a href="https://www.gr86.org/threads/sound-deadening-insulation-absorption.9825/page-4" target="_blank" rel="noopener">gr86.org：Sound Deadening, Insulation, Absorption（后排拆装流程与五面卡扣坑）</a></li>
+<li><a href="https://cartune.co.jp/notes/Eer1xoTUsb" target="_blank" rel="noopener">CARTUNE：ZD8 后部隔音实例（单人次 6h，行李舱下防进水只敷不贴）</a></li>
+<li><a href="https://paultan.org/research/compare/subaru-brz-vs-toyota-gr86/#1" target="_blank" rel="noopener">paultan：BRZ vs GR86 规格对比（后排 60:40 分折）</a></li>
+<li><a href="https://www.detcibelovnet.kibercar.com/portfolio/subaru-brz-shumoizolyatsiya-materialami-comfort-mat-i-stp/" target="_blank" rel="noopener">kibercar：BRZ 全套 Comfort Mat + STP 施工案例</a></li>
+<li><a href="https://ansixauto.com/2022-brz-gr86-frs-gt86-rear-seat-delete/?setCurrencyId=1" target="_blank" rel="noopener">ansixauto：2022+ 后排座椅 delete 专用地毯（拆装生态佐证）</a></li>
+</ul></div>
+</main>
+</div>
+</body>
+</html>

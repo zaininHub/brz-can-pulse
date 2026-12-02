@@ -1,6 +1,8 @@
 #pragma once
 
-#include <cstdlib>
+#include <cstdint>
+#include <string>
+
 #include "gps_cache.h"
 
 enum class RcFilterCommand : uint8_t {
@@ -20,7 +22,7 @@ uint32_t readBe32(const uint8_t* data);
 
 void writeBe16(const uint16_t value, uint8_t* output);
 void writeBe24(const uint32_t value, uint8_t* output);
-void writeBe32(const uint32_t value, uint8_t* output);
+void writeBe32(const int32_t value, uint8_t* output);
 
 bool parseFilterRequest(const std::string& value, RcFilterRequest& out);
 void buildRcCanMainPayload(uint32_t framePid, const uint8_t* frameData, uint8_t* outPayload);

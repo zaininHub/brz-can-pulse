@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>brz-diy · Subaru BRZ（ZD8）DIY 项目集 — 主入口</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --border:#30363d;
+    --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff;
+    --ok:#3fb950; --warn:#d29922;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    line-height:1.65; padding:32px 16px 64px;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  header.top{margin-bottom:28px;display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  header.top h1{font-size:26px;letter-spacing:.5px}
+  header.top .sub{color:var(--muted);font-size:14px}
+  .intro{
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;
+    padding:16px 20px;margin-bottom:28px;color:var(--muted);font-size:14.5px;
+  }
+  .intro b{color:var(--text)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+  .card{
+    display:block;background:var(--panel);border:1px solid var(--border);border-radius:10px;
+    padding:18px 20px;cursor:pointer;transition:border-color .15s, transform .15s;
+    color:var(--text);
+  }
+  .card:hover{border-color:var(--accent);transform:translateY(-2px);text-decoration:none}
+  .card h2{font-size:16.5px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .card p{color:var(--muted);font-size:13.5px;margin-bottom:10px}
+  .card .go{color:var(--accent);font-size:13px}
+  .badge{
+    display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:999px;
+    border:1px solid var(--border);color:var(--muted);white-space:nowrap;font-weight:normal;
+  }
+  .badge.ok{color:var(--ok);border-color:var(--ok)}
+  .badge.warn{color:var(--warn);border-color:var(--warn)}
+  .badge.info{color:var(--accent);border-color:var(--accent)}
+  /* ---- 子页面 ---- */
+  .back{display:inline-block;margin-bottom:14px;font-size:13.5px;color:var(--muted)}
+  .back:hover{color:var(--accent)}
+  .view h1{font-size:22px;margin-bottom:4px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .view .tagline{color:var(--muted);font-size:14.5px;margin-bottom:22px}
+  .panel{
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;
+    padding:18px 22px;margin-bottom:18px;
+  }
+  .panel h2{font-size:15px;color:var(--accent);margin-bottom:12px;letter-spacing:.5px}
+  .panel ul{list-style:none}
+  .panel li{padding:5px 0 5px 20px;position:relative;font-size:14px;color:var(--text)}
+  .panel li::before{content:"·";position:absolute;left:6px;color:var(--muted)}
+  .panel li b{color:var(--text)}
+  .panel .num{color:var(--muted)}
+  .todo{list-style:none}
+  .todo li{padding:5px 0 5px 26px;position:relative;font-size:14px}
+  .todo li::before{content:"";position:absolute;left:2px;top:9px;width:13px;height:13px;border:1.5px solid var(--muted);border-radius:3px}
+  .todo li.done::before{content:"✓";border-color:var(--ok);color:var(--ok);line-height:13px;text-align:center;font-size:11px}
+  .todo li.done{color:var(--muted)}
+  .todo li.now{color:var(--text)}
+  .todo li.now::before{border-color:var(--warn)}
+  .btn{
+    display:inline-block;background:var(--accent);color:#0d1117;font-weight:600;
+    padding:9px 20px;border-radius:8px;font-size:14px;margin-top:4px;
+  }
+  .btn:hover{text-decoration:none;opacity:.9}
+  .meta{color:var(--muted);font-size:13px;margin-top:10px}
+  code{background:#21262d;border-radius:4px;padding:1px 6px;font-size:12.5px;color:#79c0ff}
+  /* ---- 视图路由 ---- */
+  .view{display:none}
+  .view.on{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>brz-diy</h1>
+  <span class="sub">Subaru BRZ（26 款 · ZD8）DIY 项目集</span>
+</header>
+
+<!-- ================= 主页：简介 + 路由 ================= -->
+<section class="view on" id="view-home">
+  <div class="intro">
+    <b>这是什么：</b>一台 26 款 BRZ 的自制/改装项目集——CAN 圈速遥测、锁车自动收镜升窗、隔音+音响、走街/赛道改装方案等。
+    一个子项目一个文件夹，互不依赖；跨项目共用脚本放 <code>tools/</code>。
+    每张卡片进入对应项目的<b>方案与进度</b>，完整方案书在各自 <code>docs/</code> 下。
+  </div>
+
+  <div class="cards">
+    <a class="card" href="#/can">
+      <h2>brz-can <span class="badge warn">固件就绪 · 待硬件验证</span></h2>
+      <p>CAN + GPS → BLE → RaceChrono 圈速遥测（微雪 ESP32-S3 + LC76G，只听模式，零焊接）</p>
+      <span class="go">方案与进度 →</span>
+    </a>
+    <a class="card" href="#/fold">
+      <h2>brz-auto-fold <span class="badge warn">方案定稿 · 待打样</span></h2>
+      <p>锁车自动收后视镜 + 自动升窗（独立 ESP32-C3 小板，模拟 3 线触点，一二代通用，不走 CAN）</p>
+      <span class="go">方案与进度 →</span>
+    </a>
+    <a class="card" href="#/audio">
+      <h2>brz-audio-soundproof <span class="badge info">方案 v1.3 · 待实车核验</span></h2>
+      <p>隔音升级 + 音响三阶段（补装减配中音 → 换门喇叭 → DSP；地板必要性评估）</p>
+      <span class="go">方案与进度 →</span>
+    </a>
+    <a class="card" href="#/tune">
+      <h2>brz-tune <span class="badge info">方案 v1.0 · 待选店比价</span></h2>
+      <p>走街为主 + 年度赛道改装总方案（升级顺序 / 年检合规对照 / 赛道日手册 / 预算三档）</p>
+      <span class="go">方案与进度 →</span>
+    </a>
+    <a class="card" href="#/tools">
+      <h2>tools <span class="badge">共享工具</span></h2>
+      <p>跨项目共用脚本（ESP32 板包离线安装等）</p>
+      <span class="go">查看 →</span>
+    </a>
+  </div>
+</section>
+
+<!-- ================= brz-can ================= -->
+<section class="view" id="view-can">
+  <a class="back" href="#/">← 返回总览</a>
+  <h1>brz-can <span class="badge warn">固件就绪 · 待硬件验证</span></h1>
+  <div class="tagline">CAN + GPS → BLE → RaceChrono 圈速遥测 · can-pulse（GPL-3.0）移植版</div>
+
+  <div class="panel">
+    <h2>方案速览</h2>
+    <ul>
+      <li><b>硬件</b>：微雪 ESP32-S3-RS485-CAN（¥119）+ LC76G GPS（¥86，SH1.0 板对板直插零焊接）；上车接 ASC 延长线（pin4 CAN_H / pin12 CAN_L / pin11 ACC / pin1·9 GND）</li>
+      <li><b>架构</b>：CAN 500 kbit/s <b>只听模式</b>（不发任何帧）+ GPS 10 Hz → BLE → RaceChrono「RaceChrono DIY」设备；频道配置用现成 <code>ZD8.rcz</code></li>
+      <li><b>现在就能读</b>：转速(0x40, 100Hz)、车速、挡位、油温/水温(0x345)、四轮胎压(0x6E2 中国版公式)、G 力、转向角、制动压力等 20+ 通道</li>
+      <li><b>读不到的</b>：四轮轮速只在 DCM 口（不值得为此迁移）；MAP/空燃比等 OBD 请求式数据拿不到（纯监听是刻意安全设计，需要时并一个 ELM327）；机油压力原厂无传感器（固件模块已备好，GPIO8/9，默认关闭）</li>
+      <li><b>烧录</b>：Arduino IDE + esp32 3.x + TinyGPSPlus，板型 ESP32S3 Dev Module / 16MB / OPI PSRAM（README 逐项照抄表）</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2>进度</h2>
+    <ul class="todo">
+      <li class="done">方案书定稿：硬件清单 / 接线 / 可读性清单（8.1–8.6 速查表）/ 与上游差异对照</li>
+      <li class="done">固件移植完成（Arduino 草图，台架与上车流程齐备）</li>
+      <li class="now">阶段 1：买主板 → 台架点亮 + 烧录（nRF Connect 见 BRZ CAN Pulse）</li>
+      <li>阶段 2：加 GPS 模块 → RaceChrono 看到定位</li>
+      <li>阶段 3：接 ASC 线上车 → CAN 频道出数（12V 走 A 柱隐藏，钥匙 ON 自动重连）</li>
+    </ul>
+  </div>
+
+  <a class="btn" href="brz-can/docs/brz-can-solution.html">打开完整方案书</a>
+  <div class="meta">源文件：brz-can/docs/brz-can-solution.md · 频道配置：brz-can/docs/ZD8.rcz</div>
+</section>
+
+<!-- ================= brz-auto-fold ================= -->
+<section class="view" id="view-fold">
+  <a class="back" href="#/">← 返回总览</a>
+  <h1>brz-auto-fold <span class="badge warn">方案定稿（M0）· 待打样</span></h1>
+  <div class="tagline">锁车自动收后视镜 + 自动升窗 · 独立 ESP32-C3 小板，装驾驶门板内</div>
+
+  <div class="panel">
+    <h2>方案速览</h2>
+    <ul>
+      <li><b>路线</b>：模拟原厂按键触点（门锁 3 线：常电 + LOCK + UNLOCK 触发；并连后视镜折叠触点 + 车窗 UP 线）——<b>不走 CAN</b>：二代车身 CAN 不可迁移，门锁 ID 无人公开解码；一二代车型通用</li>
+      <li><b>硬件</b>：ESP32-C3 SuperMini（~¥10）+ 12V→5V DCDC + 光耦输入×2 + 继电器/MOS 输出×2 + 可选 DS18B20 防冻</li>
+      <li><b>逻辑</b>：LOCK 脉冲 且 熄火 且 门关 → 收镜+双窗 UP；UNLOCK → 展开镜；3 秒内二次锁车 = 取消折叠（防冻）；休眠 &lt;5mA</li>
+      <li><b>安全红线</b>：车窗继电器必须并「二档(auto)独有触点」触发原厂防夹（脉宽 600ms）；4 路输出 = 镜 FOLD / 镜 UNFOLD / 左窗 UP / 右窗 UP；C3 脚位避开 strapping GPIO2/8/9；接线压接/焊接，<b>禁用电刺</b></li>
+      <li><b>佐证</b>：一代 Rakuten 配线图、Trac/Hachi 商业件同原理；gt86ownersclub / gr86.org 社区帖均走模拟 3 线</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2>进度</h2>
+    <ul class="todo">
+      <li class="done">M0 方案定稿（2026-12-02）：BOM / 脚位 / 状态机 / 防夹安全要点</li>
+      <li class="now">M1 台架原型：时序与休眠电流验证（届时建 brz-auto-fold.ino + config.h + wiring.md）</li>
+      <li>M2 拆门板探线：确认实际线色与插头，回填 wiring.md</li>
+    </ul>
+  </div>
+
+  <a class="btn" href="brz-auto-fold/docs/brz-auto-fold-solution.html">打开完整方案书</a>
+  <div class="meta">源文件：brz-auto-fold/docs/brz-auto-fold-solution.md</div>
+</section>
+
+<!-- ================= brz-audio-soundproof ================= -->
+<section class="view" id="view-audio">
+  <a class="back" href="#/">← 返回总览</a>
+  <h1>brz-audio-soundproof <span class="badge info">方案 v1.3 · 待实车核验</span></h1>
+  <div class="tagline">隔音升级 + 音响三阶段 · 乐趣优先（不减声浪、不换胎）、个人 DIY、双门 2+2 常放倒场景</div>
+
+  <div class="panel">
+    <h2>方案速览 · 音响三阶段</h2>
+    <ul>
+      <li><b>阶段① 补装减配中音</b>：6 喇叭版减配的是 2×仪表台 9cm 中音（8 喇叭版独有）；与高音并联 + 串 270μF 无极性电容（fc≈300Hz@2Ω），原孔位完全可逆。件号族 86301CA140（拆车 ~$25）</li>
+      <li><b>阶段② 换门喇叭 + 四门隔音</b>：前门 6.5"，标 16cm 实开口 ~6.75"、<b>2Ω 阻抗</b>——选 2Ω 喇叭 + 专车适配圈/线束，先隔音后换喇叭</li>
+      <li><b>阶段③ DSP</b>：路线 A = Beat-Sonic ENX-T110（6 喇叭版专用，对插可逆）；路线 B = 通用 DSP 8 路全主动（剪线不可逆，店装店调）</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2>方案速览 · 隔音批次</h2>
+    <ul>
+      <li><b>第一批 四门（必做）</b>：止震板满贴门皮 + 密封孔洞，¥400–800 / 4–6kg</li>
+      <li><b>第二批 轮拱 + 后备箱（不换胎前提下的胎噪路径）</b>：备胎槽/后轮罩是小重量大收益点，¥500–1000</li>
+      <li><b>第三批 地板（可选）</b>：首选「<b>后排区域版</b>」（后座椅下+后轮罩内侧+备胎槽，不拆前排座椅，常放倒正好收益最大）；备胎槽防进水只铺不贴；全铺版 ~10–15kg 慎选</li>
+      <li><b>不做</b>：防火墙/机舱/排气路径（保声浪）；总预算封顶 ≈ ¥6,900–18,200 / ~15–20kg</li>
+      <li><b>成熟度</b>：各批次均有 BRZ/GR86 实车先例（方案书 §6.4 表），无从零摸索项；唯一弱项 = 阶段①件号对 26 款中国版适配</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2>进度</h2>
+    <ul class="todo">
+      <li class="done">调研定稿：原车 6/8 喇叭配置、拓扑逆向、2Ω 坑、PnP DSP 分款</li>
+      <li class="done">方案书 v1.3：DIY 难度评估、双门 2+2 特化、成熟先例表</li>
+      <li class="now">实车核验 §7 八项（下单前必查）：6/8 喇叭确认 · 仪表台中音预埋插头 · 件号适配 · 前门阻抗/开口 · 主机后级 · 地板原厂隔音现状 · 后排放倒复位 · 备胎槽积水</li>
+      <li>批次 1 施工：四门隔音 + 补 2 中音（¥1,000–2,300）→ 听感</li>
+      <li>批次 2 施工：轮拱后备箱 + 换门喇叭 → 再听感</li>
+      <li>批次 3（大概率收窄）：地板「后排区域版」</li>
+    </ul>
+  </div>
+
+  <a class="btn" href="brz-audio-soundproof/docs/brz-audio-soundproof-solution.html">打开完整方案书</a>
+  <div class="meta">源文件：brz-audio-soundproof/docs/brz-audio-soundproof-solution.md · v1.3（乐趣优先 + DIY 口径 + 双门特化）</div>
+</section>
+
+<!-- ================= brz-tune ================= -->
+<section class="view" id="view-tune">
+  <a class="back" href="#/">← 返回总览</a>
+  <h1>brz-tune <span class="badge info">方案 v1.0 · 待选店比价</span></h1>
+  <div class="tagline">走街为主 + 年度赛道（3–6 次/年）改装总方案 · 年检必过 · 法规口径截至 2026-12</div>
+
+  <div class="panel">
+    <h2>方案速览</h2>
+    <ul>
+      <li><b>升级顺序</b>（86/BRZ 圈 15 年共识）：轮胎 → 刹车（油/皮/散热）→ 避震 → 底盘强化 → 动力</li>
+      <li><b>合规底线</b>：原厂三元绝不动（2026-08-01 排放新规 OBD 深度读取催化器效率，直通/高流量必挂）；外观克制（对照行驶证照片）；赛道专用件做成可拆组（17 寸赛道轮组、赛道皮，年检前换回）</li>
+      <li><b>S0 保命件</b>（赛道日前必做，全合规）：RBF660 / ATE 200 刹车油、Endless MX72 双用途皮、钢喉、前后拖车钩、赛道日 5W-30</li>
+      <li><b>年检窗口</b>：26 款 2028/2030 免检、2032 首次上线——约 6 年无上线压力；合规焦点是路检/举报、保险告知、可复原性</li>
+      <li><b>政策观察</b>：《汽车改装管理办法（征求意见稿）》（2026-11-13）43 项清单尚未生效；生效后绞牙/刹车等走「车企授权店施工 + 备案」</li>
+      <li><b>预算三档</b>：A 先跑再说 ~¥1.2–1.8 万 → B 走街赛道双修 ~¥4–6.5 万 → C 年度赛道认真版 ~¥7–10.5 万</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2>进度</h2>
+    <ul class="todo">
+      <li class="done">方案书 v1.0（2026-12-02）：法规底盘 / 路线图 / 分阶段详解 / 赛道日手册 / 年检对照总表 / 预算三档</li>
+      <li class="now">实车到店后确认版本（STI Sport 与否）→ 调整 S2 避震优先级</li>
+      <li>本地找 2–3 家有 86/BRZ 经验的店比价（避震 + 定位 + 排气施工）</li>
+      <li>报一次带教练的赛道初体验（先不改车，验证 S0 之外的空缺）</li>
+      <li>关注《汽车改装管理办法》正式稿 → 若生效，二类改装改走授权店</li>
+    </ul>
+  </div>
+
+  <a class="btn" href="brz-tune/docs/brz-tune-solution.html">打开完整方案书</a>
+  <div class="meta">源文件：brz-tune/docs/brz-tune-solution.md · 9 章</div>
+</section>
+
+<!-- ================= tools ================= -->
+<section class="view" id="view-tools">
+  <a class="back" href="#/">← 返回总览</a>
+  <h1>tools <span class="badge">共享工具</span></h1>
+  <div class="tagline">跨项目共用的脚本与资源</div>
+
+  <div class="panel">
+    <h2>清单</h2>
+    <ul>
+      <li><code>tools/esp32-3.3.10-offline.sh</code> — ESP32 Arduino 板包 3.3.10 离线安装</li>
+      <li><code>tools/esp32-3.3.12-offline.sh</code> — ESP32 Arduino 板包 3.3.12 离线安装</li>
+    </ul>
+    <div class="meta">用途：国内网络下不依赖 Boards Manager 在线下载，直接本地装板包（配合乐鑫镜像，实测 ~7MB/s）</div>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function(){
+  var map = {
+    '': 'view-home', can:'view-can', fold:'view-fold',
+    audio:'view-audio', tune:'view-tune', tools:'view-tools'
+  };
+  function route(){
+    var h = location.hash.replace(/^#\/?/, '');
+    var id = map[h] || 'view-home';
+    var views = document.querySelectorAll('.view');
+    for (var i=0;i<views.length;i++) views[i].classList.remove('on');
+    document.getElementById(id).classList.add('on');
+    window.scrollTo(0,0);
+  }
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>
+</body>
+</html>
