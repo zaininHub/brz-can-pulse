@@ -1,3 +1,23 @@
+/* oil_sensor.h — 可选外接机油压力/温度传感器的对外接口：编译开关、引脚/CAN 参数、启动函数声明。
+ *
+ * 数据流角色：BRZ 原厂 CAN 总线上没有连续机油压力信号（背景见下方大段注释），本模块
+ * 另辟一路：ADC 采样外接传感器的两路模拟电压 → 换算成压力(psi)/温度(℃) → 打包成
+ * CAN 帧 0x7E0 写进 can_frame_cache（can_frame_cache.cpp）→ 由 rc_ble_tasks.cpp 的
+ * CAN 推送任务与其他真实 CAN 数据一起经 BLE 发给手机 RaceChrono。实现全在 oil_sensor.cpp。
+ *
+ * 本文件用到的概念：
+ * - 编译开关/条件编译：#define ENABLE_OIL_SENSOR 0/1 配合 #if ENABLE_OIL_SENSOR ...
+ *   #endif，让整块代码在关闭时完全不参与编译（不占 Flash/RAM，也不需要传感器硬件）。
+ *   外层的 #ifndef/#define/#endif 三连是标准写法：允许编译命令用 -DENABLE_OIL_SENSOR=1
+ *   覆盖这里的默认值 0。
+ * - #pragma once：头文件防重复包含（同 rc_ble_tasks.h）。
+ * - GPIO：General Purpose Input/Output，芯片的通用引脚；这里把两个排针引脚配成
+ *   模拟输入，接传感器的信号线。
+ * - ADC（模数转换 Analog-to-Digital Converter）：把引脚上的连续电压读成离散整数；
+ *   ESP32-S3 是 12 位 ADC：0-4095 线性对应 0-3.3V。
+ * - CAN 帧 0x7E0：本模块伪造的 CAN 报文"通道号"（标准帧 11 位 ID），RaceChrono 靠
+ *   它区分机油数据与车辆原生数据。
+ */
 #pragma once
 #include <stdint.h>
 
@@ -31,12 +51,16 @@
 #define OIL_TEMPERATURE_PIN 9 // 温度信号输入（NTC 下端，6.8k 上拉至 3.3V）
 
 // CAN 帧参数（与上游一致：标准帧 0x7E0，DLC=4）
+// DLC = Data Length Code，CAN 帧"本帧携带几字节数据"的字段；4 字节 = 压力 2 字节 + 温度 2 字节。
 #define OIL_SENSOR_CAN_ID 0x7E0
 
+// 下面这块（启动函数的声明）只在开关为 1 时参与编译：开关为 0 时连声明都没有，
+// 谁误调用 startOilSensorTasks() 会直接编译报错——好过静默不工作。
 #if ENABLE_OIL_SENSOR
 
 // 启动采样任务（内部创建 2 个 FreeRTOS 任务：40Hz 采样 + 20Hz 注入）。
 // 在 setup() 中调用一次。
+// 参数：无；返回值：无。创建完任务立即返回，任务在后台常驻运行；实现见 oil_sensor.cpp。
 void startOilSensorTasks();
 
 #endif // ENABLE_OIL_SENSOR

@@ -5,8 +5,8 @@
 // are replaced by the minimal stubs in stub/.
 //
 // Build & run (from repo root):
-//   clang++ -std=c++17 -Wall -I brz-can -I test/host_test/stub \
-//     test/host_test/test_rc_protocol.cpp \
+//   clang++ -std=c++17 -Wall -I brz-can -I brz-can/test/host_test/stub \
+//     brz-can/test/host_test/test_rc_protocol.cpp \
 //     brz-can/rc_ble_helper.cpp brz-can/gps_helper.cpp \
 //     -o /tmp/test_rc_protocol && /tmp/test_rc_protocol
 //

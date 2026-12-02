@@ -1,3 +1,26 @@
+/* oil_sensor.cpp — 机油传感器实现：ADC 采样 → 物理量换算 → 打包 → 注入 CAN 帧缓存。
+ *
+ * 数据流位置：传感器两路模拟电压（压力 0.32-2.88V 分压 / 温度 NTC 分压）→ GPIO8/9 的
+ * ADC → 换算成 0.1psi / 0.1℃ 定标的整数 → 打包 4 字节小端 → updateCanFrameCache()
+ * 写进 can_frame_cache（can_frame_cache.cpp）→ rc_ble_tasks.cpp 的 CAN 推送任务原样
+ * 发给手机 RaceChrono。数值模型移植自上游 DinoLeung/can-pulse（GPL-3.0，见下方大段注释）。
+ *
+ * 本文件用到的概念（oil_sensor.h 文件头已有编译开关/ADC/GPIO 简介）：
+ * - FreeRTOS 周期任务：两个常驻任务各自 while(true){ 干活; vTaskDelay(周期); }——
+ *   vTaskDelay 让出 CPU 睡固定时长（醒来时刻会有轻微漂移）；要严格等间隔可用
+ *   vTaskDelayUntil（本文件未用）。周期 25ms=40Hz 采样、50ms=20Hz 上报。
+ * - pdMS_TO_TICKS：毫秒 → FreeRTOS 心跳节拍(tick) 的换算宏，vTaskDelay 只认 tick。
+ * - xTaskCreatePinnedToCore：创建任务并"钉"在指定核（core）上。ESP32-S3 双核：
+ *   核 0 常跑 WiFi/蓝牙协议栈，核 1 跑应用；钉核避免任务在核间迁移带来的时序抖动。
+ * - 任务栈 3072：任务独享的 3KB 内存，供局部变量/函数调用使用，太小会栈溢出。
+ * - volatile：采样任务写、上报任务读的共享变量必须加；禁止编译器把读取优化成
+ *   寄存器缓存，保证每次都读到最新写入值。
+ * - static（文件级）：函数/变量仅本编译单元（本 .cpp）可见。
+ * - 小端字节序 little-endian：多字节整数"低字节在前"地放进字节流；手机端 RaceChrono
+ *   用 bytesToIntLe/bytesToUIntLe 公式解码（配套公式见 README）。
+ * - Steinhart-Hart 方程：NTC 热敏电阻"阻值→温度"的三系数经验公式，在
+ *   readTemperatureC10() 处有详细解释。
+ */
 #include "oil_sensor.h"
 
 #if ENABLE_OIL_SENSOR
@@ -25,11 +48,14 @@
 
 // 压力通道：传感器输出 0.5V@0bar → 4.5V@10bar（线性），板上经 5.6k(上)/10k(下)
 // 电阻分压后进 ADC。DIVIDER_RATIO = 10/(5.6+10)。
+// ADC 满量程参考电压：ESP32-S3 的 ADC 以 3.3V 为满幅（需配合 11dB 衰减档，见 sampleOilSensorTask）。
 constexpr float VREF = 3.3f;
+// 12 位 ADC：一次采样输出 0-4095 的整数（2^12−1），线性对应 0-3.3V 输入电压。
 constexpr float ADC_MAX = 4095.0f; // 12 位 ADC
 constexpr float DIVIDER_RATIO = 10.0f / (5.6f + 10.0f);
 constexpr float OFFSET_VOLTAGE = 0.5f;
 constexpr float FULL_SCALE_VOLTAGE = 4.5f;
+// 压力斜率：10 bar 量程 ÷ (4.5−0.5)V 的 4V 跨度 = 2.5 bar/V，即传感器输出每高 1V 多 2.5 bar。
 constexpr float SENSITIVITY = 10.0f / (FULL_SCALE_VOLTAGE - OFFSET_VOLTAGE); // bar / V
 constexpr float PSI_PER_BAR = 14.5038f;
 
@@ -41,6 +67,8 @@ constexpr float SH_B = 2.6171841707e-04f;
 constexpr float SH_C = 1.6110455605e-07f;
 
 // ---- 采样 / 发送节奏（与上游一致：40Hz 采样，20Hz 上报）----
+// pdMS_TO_TICKS(毫秒)：把毫秒换算成 FreeRTOS 心跳节拍(tick)，vTaskDelay 只吃 tick。
+// 25ms 周期 = 每秒采样 40 次（40Hz）；50ms = 每秒上报 20 次（20Hz）。
 constexpr TickType_t SAMPLE_PERIOD_TICKS = pdMS_TO_TICKS(25);
 constexpr TickType_t TRANSMIT_PERIOD_TICKS = pdMS_TO_TICKS(50);
 
@@ -50,18 +78,37 @@ constexpr TickType_t TRANSMIT_PERIOD_TICKS = pdMS_TO_TICKS(50);
 constexpr int16_t INVALID_SENTINEL = INT16_MAX;
 
 // 采样任务与上报任务之间的共享值（0.1 单位定标；上游同名变量语义）
+// volatile：跨任务共享、随时被采样任务改写，必须禁掉寄存器缓存式优化。
+// 名字里的"10"后缀 = 0.1 定标：int16_t 存"实际值×10"（如 652 表示 65.2 psi），
+// 整数传递避免在共享变量上引入浮点。
 static volatile int16_t g_oilPressurePsi10 = INVALID_SENTINEL;
 static volatile int16_t g_oilTempC10 = INVALID_SENTINEL;
 
+// 前向声明：先声明"下面有这两个任务函数"，startOilSensorTasks() 才能引用（同 rc_ble_tasks.cpp）。
 static void sampleOilSensorTask(void*);
 static void transmitOilSensorTask(void*);
 
+/* 创建采样与上报两个 FreeRTOS 任务，随后立即返回（任务后台常驻）。在 setup() 中调用。
+ * 参数：无；返回值：无。
+ * 与 rc_ble_tasks.cpp 的 xTaskCreate 相比多了最后一个参数"核号"（所以叫
+ * xTaskCreatePinnedToCore）：末尾的 0 = 把任务钉在核 0 上运行，不允许调度器在双核间
+ * 迁移——采样节奏更稳，核 1 留给 Arduino 主 loop() 等应用逻辑。栈 3072 字节、
+ * 优先级 3（低于 CAN 收发(5)/GPS(6)，传感器数据不需要抢占总线任务）。
+ */
 void startOilSensorTasks() {
 	// 优先级 3：低于 CAN 收发(5)/GPS(6)，传感器数据不需要抢占总线任务
 	xTaskCreatePinnedToCore(sampleOilSensorTask, "Oil_Sample", 3072, NULL, 3, NULL, 0);
 	xTaskCreatePinnedToCore(transmitOilSensorTask, "Oil_Tx", 3072, NULL, 3, NULL, 0);
 }
 
+/* 读一次机油压力，换算成"0.1 psi"定标的整数。
+ * 参数：无（引脚号用 oil_sensor.h 的 OIL_PRESSURE_PIN = GPIO8）。
+ * 返回值：压力×10（如 652 = 65.2 psi）；引脚悬空/对地短路/超量程时返回哨兵值 32767。
+ * 换算链条（PST-F1 类线性压力传感器：0.5V=0bar → 4.5V=10bar，板上 5.6k/10k 分压）：
+ *   ADC 读数 ×(3.3V/4095) 得引脚电压 → ÷分压比 DIVIDER_RATIO 还原传感器输出电压 →
+ *   减 0.5V 零点偏置、乘斜率 SENSITIVITY(2.5 bar/V) 得 bar → ×14.5038 换 psi →
+ *   ×10 四舍五入取整。
+ */
 static int16_t readPressurePsi10() {
 	uint32_t adc = analogRead(OIL_PRESSURE_PIN);
 	if (adc == 0 || adc >= ADC_MAX) {
@@ -75,6 +122,13 @@ static int16_t readPressurePsi10() {
 	return (int16_t)roundf(psi * 10.0f);
 }
 
+/* 读一次油温，换算成"0.1 ℃"定标的整数。
+ * 参数：无；返回值：温度×10（如 235 = 23.5℃；异常时返回哨兵值 32767）。
+ * 原理：温度来自 NTC 热敏电阻（温度越高、阻值越低），它与 6.8k 上拉电阻组成分压器。
+ * 先由分压公式反推 NTC 当前阻值 rNtc = 6800 × vAdc/(3.3−vAdc)，再用 Steinhart-Hart
+ * 经验公式把阻值映射为开尔文温度 1/T = A + B·ln(rNtc) + C·(ln rNtc)^3（A/B/C 即上方
+ * SH_A/SH_B/SH_C，为该 NTC 的出厂标定系数），最后 −273.15 转成摄氏度。
+ */
 static int16_t readTemperatureC10() {
 	uint32_t adc = analogRead(OIL_TEMPERATURE_PIN);
 	if (adc == 0 || adc >= ADC_MAX) {
@@ -89,12 +143,21 @@ static int16_t readTemperatureC10() {
 	return (int16_t)roundf(tempC * 10.0f);
 }
 
+/* 采样任务（40Hz，钉在核 0）：把两路传感器各读一次，写进 volatile 共享变量供上报任务取用。
+ * 参数：pvParameters —— xTaskCreatePinnedToCore 传入的通用参数，本任务不用，(void) 消警告。
+ * 返回值：无（while(true) 常驻）。
+ */
 static void sampleOilSensorTask(void* pvParameters) {
 	(void)pvParameters;
+	// ADC 初始化（只需做一次）：分辨率设 12 位 → analogRead 返回 0-4095，与 ADC_MAX 一致。
 	analogReadResolution(12);
+	// 输入衰减设为 11dB：ESP32 的 ADC 默认量程只有约 1.1V，加 11dB 衰减后才能量到
+	// 0-3.3V 满幅（两个引脚都要设，否则电压被"削顶"、读数不准）。
 	analogSetPinAttenuation(OIL_PRESSURE_PIN, ADC_11db);
 	analogSetPinAttenuation(OIL_TEMPERATURE_PIN, ADC_11db);
 
+	// 主循环：每 25ms（40Hz）刷新一次共享变量；vTaskDelay 让出 CPU——周期任务不睡会
+	// 触发看门狗复位并饿死同核低优先级任务。
 	while (true) {
 		g_oilPressurePsi10 = readPressurePsi10();
 		g_oilTempC10 = readTemperatureC10();
@@ -102,19 +165,32 @@ static void sampleOilSensorTask(void* pvParameters) {
 	}
 }
 
+/* 上报任务（20Hz，钉在核 0）：每 50ms 把共享变量里的最新压力/温度打包成 4 字节，
+ * 以 CAN 帧 0x7E0（标准帧，DLC=4）注入 can_frame_cache；此后它与真实车辆 CAN 帧走
+ * 同一条 BLE 通道（由 rc_ble_tasks.cpp 的 CAN 推送任务发出），手机按帧 ID 区分。
+ * 参数：pvParameters 不用；返回值：无（while(true) 常驻）。
+ * 4 字节布局（小端=低字节在前，配套 README 里的 RaceChrono 小端解码公式）：
+ *   data[0..1] = 压力×10（int16），data[2..3] = 温度×10（int16）。
+ */
 static void transmitOilSensorTask(void* pvParameters) {
 	(void)pvParameters;
+	// 4 字节 CAN 数据缓冲（{0} 清零），每轮重填。
 	uint8_t data[4] = {0};
 
 	while (true) {
 		// 小端打包（注意：上游是大端；此处与 README 里的 RaceChrono 公式配套）
+		// 先把两个 volatile 值拷进局部变量再拆字节：每个值只读一次内存，且保证拆出的
+		// 两个字节来自同一时刻的同一份数据。
 		const int16_t psi10 = g_oilPressurePsi10;
 		const int16_t tempC10 = g_oilTempC10;
+		// 拆字节（& 0xFF 取低 8 位；>> 8 右移 8 位后再取高 8 位）：低字节在前 = 小端。
 		data[0] = (uint8_t)(psi10 & 0xFF);
 		data[1] = (uint8_t)((uint16_t)psi10 >> 8);
 		data[2] = (uint8_t)(tempC10 & 0xFF);
 		data[3] = (uint8_t)((uint16_t)tempC10 >> 8);
 
+		// 注入帧缓存：isExtended=false=标准帧（11 位 ID）、dlc=4=带 4 字节数据；
+		// 返回值（是否成功写入）此处忽略——缓存满时丢一次也无妨，下一轮会再次更新。
 		updateCanFrameCache(OIL_SENSOR_CAN_ID, /*isExtended=*/false, /*dlc=*/4, data);
 		vTaskDelay(TRANSMIT_PERIOD_TICKS);
 	}
