@@ -96,7 +96,7 @@ GPS 卫星 → LC76G → UART@115200 → TinyGPSPlus → BLE notify → RaceChro
 <tr><td>供电</td><td>USB/5V 需额外降压上车</td><td class="fix">端子 7-36V 直吃车上 12V ACC</td></tr>
 <tr><td>工具链</td><td>PlatformIO</td><td class="fix">Arduino IDE（本机已装）</td></tr>
 </table>
-<p><b>固件来源</b>：移植自 GPL-3.0 开源项目 <a href="https://github.com/aollin/can-pulse">aollin/can-pulse</a>（2022+ GR86/BRZ 专用，含作者导出的 ZD8.rcz PID 配置）。本仓库保留其 BLE 协议层与 RaceChrono 对接逻辑（GPL 义务：衍生作品同以 GPL-3.0 公开）。</p>
+<p><b>固件来源</b>：移植自 GPL-3.0 开源项目 <a href="https://github.com/DinoLeung/can-pulse">DinoLeung/can-pulse</a>（2022+ GR86/BRZ 专用，含作者导出的 ZD8.rcz PID 配置）。本仓库保留其 BLE 协议层与 RaceChrono 对接逻辑（GPL 义务：衍生作品同以 GPL-3.0 公开）。</p>
 
 <!-- ============ 2 ============ -->
 <h2 id="s2">2 · 硬件方案</h2>
@@ -187,7 +187,7 @@ Core 0                                    Core 1
 <tr><td>GPS_Read</td><td>1</td><td>6</td><td>UART → TinyGPSPlus encode → 刷新 GpsCache</td></tr>
 <tr><td>RaceChronoGpsNotify</td><td>任意</td><td>4</td><td>GpsCache 有新样本 → 20B/3B GPS notify</td></tr>
 </table>
-<p><b>BLE 协议</b>：完全兼容 <a href="https://github.com/aollin/racechrono-ble-diy-device">RaceChrono DIY BLE 设备规范</a>——设备名 <code>BRZ CAN Pulse</code>，服务 0x1FF8，CAN 主特征 0x0001（4B 小端 PID + 8B 数据 + 1B 保留），过滤特征 0x0002（1B 命令 + 2B 大端间隔 + 4B 大端 PID），GPS 主特征 0x0003（同步位3bit+时距21bit / 定位质量2bit+星数6bit / 纬经度 1e7 度 / 高度 / 速度 / 航向 / HDOP / VDOP），GPS 时间特征 0x0004（同步位 + 年月日时打包）。<b>应用层零改动</b>，ZD8.rcz 直接可用。</p>
+<p><b>BLE 协议</b>：完全兼容 <a href="https://github.com/timurrrr/RaceChronoDiyBleDevice">RaceChrono DIY BLE 设备规范</a>——设备名 <code>BRZ CAN Pulse</code>，服务 0x1FF8，CAN 主特征 0x0001（4B 小端 PID + 8B 数据 + 1B 保留），过滤特征 0x0002（1B 命令 + 2B 大端间隔 + 4B 大端 PID），GPS 主特征 0x0003（同步位3bit+时距21bit / 定位质量2bit+星数6bit / 纬经度 1e7 度 / 高度 / 速度 / 航向 / HDOP / VDOP），GPS 时间特征 0x0004（同步位 + 年月日时打包）。<b>应用层零改动</b>，ZD8.rcz 直接可用。</p>
 
 <!-- ============ 4 ============ -->
 <h2 id="s4">4 · 移植改动对照</h2>
@@ -201,11 +201,12 @@ Core 0                                    Core 1
 <tr><td>rc_ble.cpp / rc_ble_tasks.cpp / rc_ble_helper.cpp / rc_ble_tasks.h / rc_ble_helper.h</td><td><b>复用</b></td><td>RaceChrono BLE GATT 服务、过滤协议、payload 编码，全部未动</td></tr>
 <tr><td>can_tasks.* / can_frame_cache.*</td><td><b>复用</b></td><td>收帧任务与 128 槽最新值缓存，全部未动</td></tr>
 <tr><td>gps_cache.* / gps_helper.* / gps_tasks.*</td><td><b>复用</b></td><td>GPS 缓存与 RaceChrono GPS 编码，全部未动</td></tr>
-<tr><td>sensor_tasks.* / sensor_readings.* / lib/sensor_math / test/</td><td><s>删除</s></td><td>ASL 板专用（GPIO35/36 机油压力温度 ADC、MCP2515 转发），本板无此硬件</td></tr>
+<tr><td>sensor_tasks.* / sensor_readings.* / lib/sensor_math / test/</td><td><s>删除</s> → <b>找回</b></td><td>ASL 板专用（GPIO35/36 机油压力温度 ADC、MCP2515 转发），首版移植时删除；后以可选模块 <code>oil_sensor.h/.cpp</code> 找回（<code>ENABLE_OIL_SENSOR</code> 默认 0，标定参数原样保留，改为注入本地帧缓存，README 第九节）</td></tr>
 <tr><td>platformio.ini</td><td><s>删除</s></td><td>改用 Arduino IDE 草图结构（brz-can-pulse/brz-can-pulse.ino）</td></tr>
 <tr><td>docs/ZD8.rcz</td><td><b>复用</b></td><td>作者从 ZD8 实车导出的 RaceChrono PID 配置，直接导入</td></tr>
 </table>
 <div class="panel info"><b>为什么 CAN 保持 LISTEN_ONLY</b>：旧方案为"转发 CAN2"曾把模式改成 NORMAL。NORMAL 模式节点会应答（ACK）总线报文、会发错误帧——固件一死机就可能往车上扔错误帧。新板没有 CAN2、固件纯监听，LISTEN_ONLY 让节点从电气上<b>不可能</b>影响车辆总线，这是安全上限最高的选择。</div>
+<div class="panel info"><b>机油数据怎么来（2026-12 查证）</b>：26 BRZ（FA24）原厂只有机油压力<b>开关</b>（25240KA041，低压报警灯用），CAN 上没有连续压力值；机油<b>温度</b>是 CAN 原生信号——0x345 (837) @10Hz，字节 D-40 即 ℃，ZD8.rcz 已配好，导入即可用。<b>压力曲线</b>需外接传感器：固件已备可选模块 <code>oil_sensor.h/.cpp</code>（PST-F1 标定，40Hz 采样 → 虚拟 CAN 帧 0x7E0 → BLE，不发车辆总线），接线与开启方法见 README 第九节。全车已解码通道清单（含转速/车速/G力/转向角/挡位/水温/胎压等 + RaceChrono 公式）见 README 第八节。</div>
 
 <!-- ============ 5 ============ -->
 <h2 id="s5">5 · 开发环境（Arduino IDE）</h2>
