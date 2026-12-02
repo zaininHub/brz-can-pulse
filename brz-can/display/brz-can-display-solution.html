@@ -67,6 +67,7 @@
   <a href="#s12">12 · BOM 汇总</a>
   <a href="#s13">13 · 待核实清单</a>
   <a href="#s14">14 · 开发路线</a>
+  <a href="#s15">15 · 自定义与扩展边界</a>
   <h3>相关</h3>
   <a href="../docs/brz-can-solution.html">主方案书（CAN Pulse）</a>
   <a href="../../index.html">brz-diy 门户</a>
@@ -79,7 +80,7 @@
 <span class="tag">UART 有线主从</span>
 <span class="tag">MAX98357 外放</span>
 <span class="tag">GR86 / BRZ ZD8</span><br>
-版本 v1.0 · 2026-12-02 定案 · brz-can 子项目（姊妹方案：<a href="../docs/brz-can-solution.html">brz-can 主方案书</a>）
+版本 v1.2 · 2026-12-02 定案 · brz-can 子项目（姊妹方案：<a href="../docs/brz-can-solution.html">brz-can 主方案书</a>）
 </p>
 
 <!-- ============ 1 ============ -->
@@ -263,7 +264,46 @@ CRIT 恢复必须经过 WARN（不许直接跳回 NORMAL），掉线类用持续
 <tr><td>D4</td><td>上车：DC-DC 接电、走线（§6）、壳体打印安装、阈值实测调优</td><td>待硬件</td></tr>
 </table>
 <p>固件初版已随本文档落地：主板侧（报警判定 + 蜂鸣 + UART 发送）在仓库 <code>brz-can/</code> 根（<code>telemetry_proto.h</code>、<code>alarm_*</code>、<code>telemetry_link.*</code>、<code>can_decode.h</code>），屏板侧在 <code>firmware/display_head/</code>（<code>display_head.ino</code> + <code>gauge_ui.*</code> + <code>link_rx.*</code>，官方驱动按其 README 从微雪 demo 包拷贝）。协议逻辑与报警状态机在 Mac 侧有单元测试（<code>test/host_test/</code>），烧录验证待硬件到手。</p>
-<p class="sub" style="margin-top:3em">文档版本 v1.1 · 2026-12-02 定案（v1.1 固件初版落地）· 随仓库更新 · 依赖主项目 brz-can（遥测数据源）</p>
+
+<!-- ============ 15 ============ -->
+<h2 id="s15">15 · 自定义与扩展边界（能做什么 / 不能做什么）</h2>
+<p>本章把「这块屏到底能改成什么样」一次说清：想法先沉淀在这里，<b>做到哪一条再回来展开哪一条</b>，不提前铺开做。</p>
+
+<h3>15.1 能做（已具备，改代码重编译即得）</h3>
+<table>
+<tr><th>层</th><th>改哪里</th><th>能改什么</th></tr>
+<tr><td>界面长相</td><td><code>firmware/display_head/gauge_ui.h/.cpp</code></td><td>布局 / 配色 / 字体 / 动画全部 LVGL 自绘，想怎么画怎么画（如：极简大数字模式、换挡灯环动画、夜间暗色主题）</td></tr>
+<tr><td>报警策略</td><td><code>brz-can/alarm_config.h</code></td><td>全部是宏：水温 105/115、油温 130/140、CAN 断流 500ms/2s、蜂鸣节奏、各功能开关——改数字重编译即可</td></tr>
+<tr><td>新数据上屏</td><td>三步：<code>can_decode.h</code> 加公式 → <code>telemetry_proto.h</code> 的 <code>TelemetryPayload</code> 加字段（<b>版本字节 +1</b>，防两端固件漂移）→ <code>gauge_ui</code> 加控件</td><td>候选数据源：电瓶电压（主板 BAT_ADC）、机油压力（需加装传感器，见 §13）、G 值（屏板自带 QMI8658）、圈速/圈计时（GPS）、瞬时油耗（估算）</td></tr>
+</table>
+
+<h3>15.2 能做（需要开发，二期候选——做到再讨论）</h3>
+<table>
+<tr><th>想法</th><th>思路</th><th>工程量</th></tr>
+<tr><td>免电脑改配置</td><td>屏板有 MicroSD 卡座：SD 卡放 JSON 配置（主题 / 阈值 / 布局预设），开机读取</td><td>中等</td></tr>
+<tr><td>手机下发配置</td><td>主板 BLE 加一条配置通道，手机 App 改阈值实时生效</td><td>中等</td></tr>
+<tr><td>数据录制回放</td><td>主板把遥测帧写 SD 卡，回放分析 / 导出 CSV 喂 RaceRender</td><td>中等</td></tr>
+<tr><td>自定义提示音</td><td>PCM5101 是 I2S 输出，可播 SD 卡 wav 替代蜂鸣音</td><td>小</td></tr>
+<tr><td>多页面仪表</td><td>触摸切换：赛道页（转速+油温）/ 巡航页（车速+电压）</td><td>小</td></tr>
+<tr><td>换挡灯环</td><td>主板外接 WS2812 灯环，按转速分区点亮（方案已在主方案书 §8 预留）</td><td>小</td></tr>
+</table>
+
+<h3>15.3 不能做（硬边界，别把想法浪费在这）</h3>
+<table>
+<tr><th>边界</th><th>原因</th></tr>
+<tr><td>改不了原厂仪表盘 / 中控的显示</td><td>原厂屏是白名单投影（CarLife/CarPlay 类别制），投屏路线已在主方案书 §9.3 论证为死路——只能<b>在旁边加屏</b>，别想着替换或增强原厂屏</td></tr>
+<tr><td>不能控制车辆</td><td>原则=<b>只监听不写 CAN</b>：往车身总线写帧可能干扰安全网络，本方案全程只读。它是一块「看得见的车况表」，不是控制器</td></tr>
+<tr><td>显示不了主板没有的数据</td><td>CAN 总线里没有的信号（如机油压力）拿屏是变不出来的，必须先加装传感器——瓶颈在取数不在显示</td></tr>
+<tr><td>ZD8 未公开的信号可能缺失</td><td>中规 ZD8 无公开 DBC，已逆向的通道见 <code>can_decode.h</code>；新信号要靠逻辑分析仪/Community 逆向，不是想显示就有</td></tr>
+<tr><td>实时性上限 ≈15Hz</td><td>UART 遥测 66ms 一帧，仪表/报警绰绰有余；别指望拿它做示波器级波形显示</td></tr>
+<tr><td>报警决策不能挪到屏板</td><td>架构原则（§1）：决策在主板，屏板死机只丢显示不丢报警——反过来把关键逻辑挪到屏上等于自废这个容错</td></tr>
+</table>
+
+<div class="panel ok">
+<b>一句话记住</b>：屏 = 你的画布（软件层面无所不画）；车 = 只读数据源（CAN 有什么才能显示什么）；原厂屏 = 别人家的屏（改不了，只能并排加）。
+</div>
+
+<p class="sub" style="margin-top:3em">文档版本 v1.2 · 2026-12-02 定案（v1.1 固件初版落地；v1.2 新增 §15 自定义边界）· 随仓库更新 · 依赖主项目 brz-can（遥测数据源）</p>
 </main>
 </div>
 </body>
