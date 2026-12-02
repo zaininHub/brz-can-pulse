@@ -135,8 +135,8 @@
       <li><b>硬件</b>：微雪 ESP32-S3-RS485-CAN（¥119）+ LC76G GPS（¥86，SH1.0 板对板直插零焊接）；上车接 ASC 延长线（pin4 CAN_H / pin12 CAN_L / pin11 ACC / pin1·9 GND）</li>
       <li><b>架构</b>：CAN 500 kbit/s <b>只听模式</b>（不发任何帧）+ GPS 10 Hz → BLE → RaceChrono「RaceChrono DIY」设备；频道配置用现成 <code>ZD8.rcz</code></li>
       <li><b>现在就能读</b>：转速(0x40, 100Hz)、车速、挡位、油温/水温(0x345)、四轮胎压(0x6E2 中国版公式)、G 力、转向角、制动压力等 20+ 通道</li>
-      <li><b>读不到的</b>：四轮轮速只在 DCM 口（不值得为此迁移）；MAP/空燃比等 OBD 请求式数据拿不到（纯监听是刻意安全设计，需要时并一个 ELM327）；机油压力原厂无传感器（固件模块已备好，GPIO8/9，默认关闭）</li>
-      <li><b>烧录</b>：Arduino IDE + esp32 3.x + TinyGPSPlus，板型 ESP32S3 Dev Module / 16MB / OPI PSRAM（README 逐项照抄表）</li>
+      <li><b>读不到的</b>：四轮轮速只在 DCM 口（不值得为此迁移）；MAP/空燃比等 OBD 请求式数据拿不到（纯监听是刻意安全设计，需要时并一个 ELM327）；机油压力原厂无传感器（固件模块已备好，GPIO8/9，默认开启且自动识别是否接入——没接不影响运行）</li>
+      <li><b>烧录</b>：Arduino IDE + esp32 3.x（TinyGPSPlus 已内嵌草图，无需装库），板型 ESP32S3 Dev Module / 16MB / OPI PSRAM（README 逐项照抄表）</li>
     </ul>
   </div>
 

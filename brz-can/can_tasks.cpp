@@ -4,7 +4,7 @@
  * startCanTasks()（由 brz-can.ino 的 setup() 调用）先 initCanFrameCache() 备好缓存，再创建任务 readCan1EnqueueTask()；
  * 该任务死循环调用 twai_receive()（硬件由 can_bus.cpp 初始化）取帧，每取到一帧就 updateCanFrameCache() 写入
  * can_frame_cache.cpp 的最新帧缓存，之后 rc_ble_tasks.cpp 再从缓存取数打包发 BLE。
- * 文件里还保留一个 forwardCan1ToCan2Task()（CAN1→CAN2 转发的历史实验代码），当前没有任务在运行它。
+ * （上游的 forwardCan1ToCan2Task/消息队列已删除：BRZ 版只有一路 TWAI，用不到 CAN2 转发。）
  *
  * 本文件用到的单片机概念：
  * - FreeRTOS 任务：一个永不返回的死循环函数 + 独立栈空间，由调度器并发执行；
@@ -13,7 +13,7 @@
  * - void* pvParameters：创建任务时可以捎带给任务的一个通用指针；本项目用不到，
  *   用 (void)pvParameters; 消除「参数未使用」的编译警告。
  * - 队列（queue）：FreeRTOS 的线程安全先进先出（FIFO）通道，xQueueCreate 创建、xQueueSend 入、xQueueReceive 出。
- *   本文件的 messageQueue 只有注释掉的 CAN1→CAN2 转发实验在用；现行数据路径改走 can_frame_cache，不再需要队列。
+ *   本文件不需要队列：收到的帧直接写 can_frame_cache 最新帧缓存，CAN2 转发队列已随上游死代码一并删除。
  * - portMAX_DELAY：传给「最多等多久」参数的特殊值 = 永远等。任务在等待态不占 CPU，事件来了才被唤醒，比轮询高效得多。
  * - taskYIELD()：主动让出 CPU 一拍，把机会礼貌地让给其它就绪任务。
  * - twai_message_t：一帧 CAN 报文的结构体——identifier（报文 ID，说明这帧数据「是什么」）、extd（是否 29 位扩展帧）、
@@ -22,7 +22,6 @@
  */
 #include "can_tasks.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/queue.h"
 #include "can_bus.h"
 #include "can_frame_cache.h"
 #include "esp_log.h"
@@ -30,14 +29,10 @@
 static const char *TAG = "can_task";
 // 日志标签：ESP_LOGx 宏输出时用来标明这条日志来自哪个模块。
 
-// message queue for can forwarding task
-// 消息队列句柄（QueueHandle_t 是 FreeRTOS 队列的「把手」，nullptr = 还没创建）：
-// 原本给下方注释掉的 CAN1→CAN2 转发任务用；现行数据路径走 can_frame_cache，这个队列已闲置。
-static QueueHandle_t messageQueue = nullptr;
+// （CAN1→CAN2 转发队列已随 forwardCan1ToCan2Task 一起删除：BRZ 版只有一路 TWAI，数据直走 can_frame_cache。）
 
-// 前向声明：先告诉编译器「下面会定义这两个任务函数」，startCanTasks() 才能引用它们；static = 仅本文件可见。
+// 前向声明：先告诉编译器「下面会定义这个任务函数」，startCanTasks() 才能引用它；static = 仅本文件可见。
 static void readCan1EnqueueTask(void*);
-static void forwardCan1ToCan2Task(void*);
 
 /* startCanTasks() — 启动 CAN 收帧这条数据链（程序启动时由 brz-can.ino 的 setup() 调用一次）。
  * 干什么：先初始化最新帧缓存（can_frame_cache.cpp），再创建永久运行的收帧任务 readCan1EnqueueTask()。
@@ -46,15 +41,10 @@ static void forwardCan1ToCan2Task(void*);
  */
 void startCanTasks(BaseType_t xCoreID) {
 	initCanFrameCache();
-	// （已停用）历史上在这里创建消息队列：16 格、每格放一个 twai_message_t；现在收到的帧直接写 can_frame_cache，不再需要队列。
-	// messageQueue = xQueueCreate(16, sizeof(twai_message_t));
 	// 创建收帧任务，参数依次为：任务函数 / 名字 CAN1_Read / 栈 4096 字节 / 无参数(NULL) / 优先级 PRIO_CAN_READ=5 /
 	// 不需要任务句柄(NULL) / 钉到 xCoreID 指定的核。任务创建后立即进入就绪态，由 FreeRTOS 调度器安排运行。
 	xTaskCreatePinnedToCore(readCan1EnqueueTask, "CAN1_Read", 4096, NULL, PRIO_CAN_READ, NULL, xCoreID);
 	ESP_LOGI(TAG, "Start reading CAN bus");
-	// （已停用）下面两行 xTaskCreate 是历史实验：CAN1→CAN2 转发任务、传感器写入任务，当前固件都不创建它们。
-	// xTaskCreate(forwardCan1ToCan2Task, "CAN1_Forward", 4096, NULL, 1, NULL);
-	// xTaskCreate(sensorCanWriterTask, "Sensor_CAN_Writer", 2048, NULL, 1, NULL);
 }
 
 /**
@@ -100,23 +90,9 @@ void readCan1EnqueueTask(void* pvParameters) {
 /**
  * @brief FreeRTOS task that forwards CAN1 messages from the queue to CAN2.
  *
- * This task blocks on the global FreeRTOS queue `messageQueue` until a
- * `twai_message_t` arrives. Upon receiving a message, it invokes
- * `writeCan2()` to transmit the frame on the MCP2515-based CAN2 interface.
- * The task runs in an infinite loop to continuously handle incoming frames.
+ * This task blocked on the FreeRTOS queue until a `twai_message_t` arrived,
+ * then invoked `writeCan2()` to transmit it on the MCP2515-based CAN2.
  *
- * @param pvParameters Unused parameter for FreeRTOS compatibility.
+ * 【已删除】BRZ 移植版没有 CAN2（单路 TWAI 只听不说），该任务连同 messageQueue
+ * 一起移除。历史实现可在上游 can-pulse 仓库的 can_tasks.cpp 找到。
  */
-// 中文补充：这个任务当前没有被创建（startCanTasks() 里对应的 xTaskCreate 已注释停用），属于保留的历史实验代码——
-// 若启用，它会守着 messageQueue，把 CAN1 收到的帧经 writeCan2()（MCP2515 外接 CAN2 接口）转发出去。
-void forwardCan1ToCan2Task(void* pvParameters) {
-	(void)pvParameters;
-	twai_message_t message;
-	while (true) {
-		// 从队列取一帧：队列空就永久阻塞等新帧；pdTRUE 是 FreeRTOS 表示「成功」的布尔值。
-		if (xQueueReceive(messageQueue, &message, portMAX_DELAY) == pdTRUE) {
-			// 把帧交给 CAN2（MCP2515 外接控制器）发送，即把车辆总线上的数据原样转发到另一路 CAN。
-			writeCan2(message);
-		}
-	}
-}

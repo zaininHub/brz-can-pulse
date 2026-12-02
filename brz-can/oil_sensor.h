@@ -8,8 +8,9 @@
  * 本文件用到的概念：
  * - 编译开关/条件编译：#define ENABLE_OIL_SENSOR 0/1 配合 #if ENABLE_OIL_SENSOR ...
  *   #endif，让整块代码在关闭时完全不参与编译（不占 Flash/RAM，也不需要传感器硬件）。
- *   外层的 #ifndef/#define/#endif 三连是标准写法：允许编译命令用 -DENABLE_OIL_SENSOR=1
- *   覆盖这里的默认值 0。
+ *   外层的 #ifndef/#define/#endif 三连是标准写法：允许编译命令用 -DENABLE_OIL_SENSOR=0
+ *   覆盖这里的默认值 1。默认【开启】，配合运行时自动识别（见下）：没接传感器照样
+ *   正常运行，接上即自动上线——所以日常使用不需要碰这个开关。
  * - #pragma once：头文件防重复包含（同 rc_ble_tasks.h）。
  * - GPIO：General Purpose Input/Output，芯片的通用引脚；这里把两个排针引脚配成
  *   模拟输入，接传感器的信号线。
@@ -39,9 +40,10 @@
 //   《可选：外接机油压力 / 温度传感器》
 // ============================================================================
 
-// 编译开关：1 = 启用外接机油传感器；0（默认）= 完全不参与编译，零开销
+// 编译开关：默认 1 = 编进固件，运行时自动识别传感器是否接入（没接=零影响，
+// 接上=约 125ms 内自动上线）。要彻底裁剪（连任务都不占 Flash/RAM）才改成 0。
 #ifndef ENABLE_OIL_SENSOR
-#define ENABLE_OIL_SENSOR 0
+#define ENABLE_OIL_SENSOR 1
 #endif
 
 // 传感器信号接入的 GPIO。本板（微雪 ESP32-S3-RS485-CAN，16MB OPI PSRAM）
@@ -54,13 +56,60 @@
 // DLC = Data Length Code，CAN 帧"本帧携带几字节数据"的字段；4 字节 = 压力 2 字节 + 温度 2 字节。
 #define OIL_SENSOR_CAN_ID 0x7E0
 
-// 下面这块（启动函数的声明）只在开关为 1 时参与编译：开关为 0 时连声明都没有，
+// 下面这块（声明与状态机）只在开关为 1 时参与编译：开关为 0 时连声明都没有，
 // 谁误调用 startOilSensorTasks() 会直接编译报错——好过静默不工作。
 #if ENABLE_OIL_SENSOR
+
+// ============================================================================
+// 接入自动识别（auto-detect）状态机 —— 纯逻辑，不碰任何硬件 API
+// ============================================================================
+// 上线/下线阈值（采样 40Hz 下的"次数"；换算成时间见下）。放在 struct 前面：
+// feed() 的函数体要用到它们，C++ 要求"先用后声明"会直接编译报错。
+static constexpr uint16_t OIL_PRESENT_AFTER_VALID_N = 5;    // 上线：连续有效 5 次 ≈ 125ms
+static constexpr uint16_t OIL_ABSENT_AFTER_INVALID_N = 200; // 下线：连续无效 200 次 = 5s
+
+// 判定规则（带迟滞 hysteresis，防止采样值在有效/无效边界抖动导致状态来回翻）：
+//   未接入 → 接入：连续 OIL_PRESENT_AFTER_VALID_N 次读到有效值
+//            （40Hz 下 5 次 ≈ 125ms，拧上传感器几乎立刻上线）
+//   接入 → 未接入：连续 OIL_ABSENT_AFTER_INVALID_N 次读到无效哨兵值
+//            （40Hz 下 200 次 = 5s，行驶中断线 5 秒后才判下线，挡掉瞬间毛刺）
+// "有效"的物理依据：压力通道没接时被 10k 下拉电阻拉到 0V → ADC 读 0 → 哨兵；
+// 温度通道没接时无电流通路、被 6.8k 上拉顶到 3.3V → ADC 读满 → 哨兵。
+// 即"线没接"在电路上会稳定表现为"读数无效"，所以看读数就能分辨接没接。
+struct OilChannelPresence {
+	// 对外状态：这一路传感器当前是否判定为"已接入"。
+	bool connected = false;
+	// 内部计数：当前连续有效 / 连续无效的读数次序（uint16_t 足够装下 200）。
+	uint16_t validRun = 0;
+	uint16_t invalidRun = 0;
+
+	/* 每次采样后喂一拍：sampleValid=这次读数是否有效（非哨兵）。
+	 * 返回值：connected 是否发生了翻转（true=刚上线或刚下线，调用方借此只打一条日志）。
+	 */
+	bool feed(bool sampleValid) {
+		const bool prev = connected;
+		if (sampleValid) {
+			// 有一个有效读数：有效连击 +1，无效连击清零（迟滞的关键——两边计数互斥）。
+			if (validRun < OIL_PRESENT_AFTER_VALID_N) ++validRun; // 封顶防溢出，够用即可
+			invalidRun = 0;
+			if (validRun >= OIL_PRESENT_AFTER_VALID_N) connected = true;
+		} else {
+			// 有一个无效读数：无效连击 +1，有效连击清零。
+			if (invalidRun < OIL_ABSENT_AFTER_INVALID_N) ++invalidRun;
+			validRun = 0;
+			if (invalidRun >= OIL_ABSENT_AFTER_INVALID_N) connected = false;
+		}
+		return connected != prev;
+	}
+};
 
 // 启动采样任务（内部创建 2 个 FreeRTOS 任务：40Hz 采样 + 20Hz 注入）。
 // 在 setup() 中调用一次。
 // 参数：无；返回值：无。创建完任务立即返回，任务在后台常驻运行；实现见 oil_sensor.cpp。
 void startOilSensorTasks();
+
+// 接入状态查询（供报警/遥测/日志等模块使用）：
+bool oilPressureSensorConnected(); // 压力通道是否已接入（实现见 oil_sensor.cpp）
+bool oilTemperatureSensorConnected(); // 温度通道是否已接入
 
 #endif // ENABLE_OIL_SENSOR

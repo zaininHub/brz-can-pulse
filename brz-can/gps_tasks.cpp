@@ -65,9 +65,12 @@ void startGpsTasks(BaseType_t xCoreID) {
 void readGpsTask(void* pvParameters) {
 	(void)pvParameters;
 	// 显式声明“忽略该参数”，避免编译器警告。
+	// 开机第一拍：给“模块接入检测”记 10 秒观察窗口的起点(实现见 gps.cpp)。
+	gpsPollModulePresence();
 	while (true) {
 	// 任务主体：永不退出的循环(FreeRTOS 任务函数不允许 return)。
 		bool sentenceCompleted = false;
+		bool receivedAnyByte = false;
 		
 		while (g_gpsSerial.available() > 0) {
 		// 只要有字节就一口气读完，把缓冲区里攒的数据全部处理掉。
@@ -75,11 +78,21 @@ void readGpsTask(void* pvParameters) {
 			// 逐字节喂给解析器；返回 true=恰好凑完一条完整 NMEA 语句。
 				sentenceCompleted = true;
 			}
+			receivedAnyByte = true;
 		}
 		if (sentenceCompleted) {
 			g_gpsCacheStore.update();
 			// 有语句解析完成才刷新缓存：把解析器里最新的定位数据搬进缓存。
 		}
+		// 模块接入检测①：本轮只要收到过字节就报告状态机(首次调用会把状态翻转
+		// 为“已接入”并打一条日志，之后调用是空操作)。模块即插即用：开机后才
+		// 插上也能自动识别。
+		if (receivedAnyByte) {
+			gpsNoteUartActivity();
+		}
+		// 模块接入检测②：开机 10 秒仍无任何字节 → 判定未接模块，打一条提示
+		// 日志(只打一次)，固件继续按“仅 CAN”模式正常运行。
+		gpsPollModulePresence();
 
 		vTaskDelay(pdMS_TO_TICKS(1));
 		// 休眠约 1 毫秒再循环：既不空转烧 CPU，又能跟上 10Hz 的数据流。

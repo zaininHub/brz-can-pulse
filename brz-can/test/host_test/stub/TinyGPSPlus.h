@@ -9,15 +9,15 @@
 class TinyGPSLocation {
 public:
 	enum Quality {
-		Invalid = 0,
-		GPS = 1,
-		DGPS = 2,
-		PPS = 3,
-		RTK = 4,
-		FloatRTK = 5,
-		Estimated = 6,
-		Manual = 8,
-		Simulated = 9,
+		Invalid = '0',
+		GPS = '1',
+		DGPS = '2',
+		PPS = '3',
+		RTK = '4',
+		FloatRTK = '5',
+		Estimated = '6',
+		Manual = '7',
+		Simulated = '8',
 	};
 };
 

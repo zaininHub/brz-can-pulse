@@ -47,8 +47,9 @@ ASC 接口（16P JST，对插公头侧的线序）：
    ```
    > 如果下载不动（网络原因），挂代理后重试，或用镜像：`https://espressif.cn.github.io/arduino-esp32/package_esp32_index.json`
 3. **Boards Manager** 搜索 `esp32`，安装 **esp32 by Espressif Systems**（3.x）。
-4. **Library Manager** 搜索 `TinyGPSPlus`，安装 **TinyGPSPlus by Mikal Hart**。
-5. 用 Arduino IDE 打开 `brz-can.ino`（本文件夹就是 Arduino 草图）。
+4. 用 Arduino IDE 打开 `brz-can.ino`（本文件夹就是 Arduino 草图）。
+   > **无需装任何库**：GPS 解析库 TinyGPSPlus **v1.1.0 已内嵌在草图根目录**（`TinyGPS++.h/.cpp`、`TinyGPSPlus.h`，LGPL-2.1，取自官方 master）。
+   > 它会自动优先于你本机可能装过的旧版库（1.0.3 的 API 缺 `FixQuality()`，内嵌就是为了让编译不挑环境）。BLE 库用 esp32 板包自带的，同样不用装。
 
 ### 板子参数（Tools 菜单，逐项照抄）
 
@@ -59,7 +60,7 @@ ASC 接口（16P JST，对插公头侧的线序）：
 | CPU Frequency | 240MHz |
 | Flash Mode | **QIO 80MHz** |
 | Flash Size | **16MB (128Mb)** |
-| Partition Scheme | 16M Flash (3MB APP/9.9MB FATFS) |
+| Partition Scheme | **16M Flash (2MB APP/12.5MB FATFS)** |
 | PSRAM | **OPI PSRAM** |
 | Upload Speed | 921600 |
 | USB Mode | Hardware CDC and JTAG |
@@ -82,9 +83,10 @@ ASC 接口（16P JST，对插公头侧的线序）：
 
 1. **BLE**：手机装 [nRF Connect](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-Mobile)，扫描应见 **BRZ CAN Pulse**。
 2. **RaceChrono 连接**：RaceChrono → 设置 → 其他设备 → 添加其他设备 → `RaceChrono DIY` → `Bluetooth LE` → 选 `BRZ CAN Pulse`。
-3. **GPS**：GPS 模块放窗边，连接后在 RaceChrono 里看 GPS 状态从"无信号"→"定位"（冷启动约 30 秒–2 分钟，室内无定位是正常的）。
-4. **CAN**（可选，需车在旁边）：把 4 根线按第二节接到 ASC 延长线，钥匙 ON，RaceChrono 添加遥测频道选 `RaceChrono DIY` 下的 PID，应看到实时数值。
-5. 详细逐项验收与预期输出见 [方案书·台架测试](docs/brz-can-solution.html)。
+3. **自动识别自检**（不上车就能验）：只插主板不插 GPS → 串口 10 秒后出现一条 `gps: GPS module not detected ... running CAN-only`，固件照常跑；插上 GPS 复位 → 出现 `gps: GPS module detected (NMEA data received)`。机油传感器同理，见 9.3 的日志表。
+4. **GPS**：GPS 模块放窗边，连接后在 RaceChrono 里看 GPS 状态从"无信号"→"定位"（冷启动约 30 秒–2 分钟，室内无定位是正常的）。
+5. **CAN**（可选，需车在旁边）：把 4 根线按第二节接到 ASC 延长线，钥匙 ON，RaceChrono 添加遥测频道选 `RaceChrono DIY` 下的 PID，应看到实时数值。
+6. 详细逐项验收与预期输出见 [方案书·台架测试](docs/brz-can-solution.html)。
 
 ## 六、上车
 
@@ -206,7 +208,7 @@ RaceChrono → 设置 → 其他设备 → `BRZ CAN Pulse`（RaceChrono DIY / Bl
 
 ## 九、可选：外接机油压力 / 温度传感器（现在装不装都行）
 
-固件保留了上游 can-pulse 的机油传感器代码，移植为 `oil_sensor.h/.cpp`（来源 DinoLeung/can-pulse，GPL-3.0，标定参数原样保留）。**默认编译关闭**，不装传感器对现有功能零影响。
+固件保留了上游 can-pulse 的机油传感器代码，移植为 `oil_sensor.h/.cpp`（来源 DinoLeung/can-pulse，GPL-3.0，标定参数原样保留）。**默认编译开启，且运行时自动识别有没有接**：没接传感器完全不影响正常使用（不发 0x7E0、不报错误日志），接上后约 0.1 秒内自动上线，拔掉 5 秒后自动下线——**装不装、什么时候装，都不用改代码**。（想彻底裁掉这块代码省 flash，再把 `oil_sensor.h` 里的 `ENABLE_OIL_SENSOR` 改回 `0` 即可。）
 
 ### 9.1 硬件（以后加装时买）
 
@@ -237,15 +239,21 @@ RaceChrono → 设置 → 其他设备 → `BRZ CAN Pulse`（RaceChrono DIY / Bl
 
 > ⚠️ GPIO33-37 被 OPI PSRAM 占用不可用；GPIO1/2 被 GPS 占用。默认用 **GPIO8/9**（ADC1），装之前对照板上排针丝印确认。
 
-### 9.3 开启固件
-
-`oil_sensor.h` 里改一行后重新编译烧录：
-
-```cpp
-#define ENABLE_OIL_SENSOR 1
-```
+### 9.3 自动识别逻辑（默认已开启，无需改代码）
 
 固件会以 40Hz 采样、20Hz 把结果打包成 CAN 帧 **0x7E0（十进制 2016，标准帧）** 注入本地缓存，与车辆数据一起走 BLE。注意：这是**设备内部虚拟帧，不会发到车辆总线**（固件仍是只听模式）。
+
+每一路（压力/温度）独立做迟滞判断，识别依据是物理特性：**没接的压力通道被下拉电阻拉到 0V，没接的温度通道被 6.8kΩ 上拉顶到 3.3V**——两种状态读回来的 ADC 值都超出有效量程，固件判为「未接入」：
+
+| 事件 | 判定 | 串口日志（一次性） |
+|---|---|---|
+| 连续 5 次采样有效（约 125ms） | 该通道**已接入** | `oil: 压力通道已接入` / `温度通道已接入` |
+| 连接中偶发 1~2 次无效 | 毛刺，**不断线** | 无 |
+| 连续 200 次无效（5 秒） | 该通道**已断开** | `oil: 压力通道已断开` 等 |
+
+- 两路都没接：**0x7E0 完全不上发**，RaceChrono 里这两个通道只是「没有数据」，不会出现假曲线。
+- 只接了一路：另一路按哨兵值 3276.7 上报（见 9.4）。
+- GPS 同理自动识别：上电 10 秒内没收到 LC76G 的任何 NMEA 字节 → 判定未接入，打一条 `gps: GPS module not detected (no NMEA for 10s) - running CAN-only` 后闭嘴，固件按「仅 CAN」模式跑；报警逻辑也不会再因「无 GPS 定位」误报（只有确认模块接上了才会触发 GPS 报警）。
 
 ### 9.4 RaceChrono 通道配置（开启固件后加两个 PID）
 
@@ -254,7 +262,7 @@ RaceChrono → 设置 → 其他设备 → `BRZ CAN Pulse`（RaceChrono DIY / Bl
 | Oil pressure | 2016 (0x7E0) | `bytesToUIntLe(raw,0,16)*0.1` | psi（×0.0689476 可改 bar） |
 | Oil temp (external) | 2016 (0x7E0) | `bytesToIntLe(raw,2,16)*0.1` | ℃ |
 
-- 未接传感器/断线时固件上报 **3276.7**（哨兵值），RaceChrono 图上会一眼看出异常，而不是一条假的 0 值线。
+- 某一路接入后中途断线/信号越界时，该路上报 **3276.7**（哨兵值），RaceChrono 图上会一眼看出异常，而不是一条假的 0 值线；两路都没接则整帧 0x7E0 停发，通道显示「无数据」。
 - 机油**温度**（CAN 原生，0x345 `D-40`）不需要装任何东西，现在就能用；这个外接温度通道仅供想要更高采样率/精度时选用。
 
 ## 十、与上游 can-pulse 的差异
@@ -270,7 +278,7 @@ RaceChrono → 设置 → 其他设备 → `BRZ CAN Pulse`（RaceChrono DIY / Bl
 | 5 | CAN 工作模式 | LISTEN_ONLY（旧方案误改 NORMAL） | **保持 LISTEN_ONLY**，绝对不干扰总线 |
 | 6 | GPS 硬件连接 | ASL 扩展板跳线 | SH1.0 板对板直插，零焊接 |
 | 7 | 工具链 | PlatformIO | **Arduino IDE**（本机已装） |
-| 8 | 删除 | MCP2515 CAN2 转发、机油压力/温度传感器任务 | 本板无 CAN2，未移植转发；**机油传感器改为可选模块** `oil_sensor.*`（默认关闭，见第九节） |
+| 8 | 删除 | MCP2515 CAN2 转发、机油压力/温度传感器任务 | 本板无 CAN2，未移植转发；**机油传感器保留为可选模块** `oil_sensor.*`（默认开启 + **自动识别是否接入**，见第九节；GPS 同样自动识别） |
 
 ## 十一、和 AI 协作的分工
 

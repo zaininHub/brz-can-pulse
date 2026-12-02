@@ -78,7 +78,7 @@
 <span class="tag">LC76G GPS 10Hz</span>
 <span class="tag">RaceChrono DIY BLE</span>
 <span class="tag">GR86 / BRZ ZD8</span><br>
-版本 v2.2 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-diy）
+版本 v2.3 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-diy）
 </p>
 
 <!-- ============ 1 ============ -->
@@ -204,19 +204,19 @@ Core 0                                    Core 1
 <tr><td>rc_ble.cpp / rc_ble_tasks.cpp / rc_ble_helper.cpp / rc_ble_tasks.h / rc_ble_helper.h</td><td><b>复用</b></td><td>RaceChrono BLE GATT 服务、过滤协议、payload 编码，全部未动</td></tr>
 <tr><td>can_tasks.* / can_frame_cache.*</td><td><b>复用</b></td><td>收帧任务与 128 槽最新值缓存，全部未动</td></tr>
 <tr><td>gps_cache.* / gps_helper.* / gps_tasks.*</td><td><b>复用</b></td><td>GPS 缓存与 RaceChrono GPS 编码，全部未动</td></tr>
-<tr><td>sensor_tasks.* / sensor_readings.* / lib/sensor_math / test/</td><td><s>删除</s> → <b>找回</b></td><td>ASL 板专用（GPIO35/36 机油压力温度 ADC、MCP2515 转发），首版移植时删除；后以可选模块 <code>oil_sensor.h/.cpp</code> 找回（<code>ENABLE_OIL_SENSOR</code> 默认 0，标定参数原样保留，改为注入本地帧缓存，README 第九节）</td></tr>
+<tr><td>sensor_tasks.* / sensor_readings.* / lib/sensor_math / test/</td><td><s>删除</s> → <b>找回</b></td><td>ASL 板专用（GPIO35/36 机油压力温度 ADC、MCP2515 转发），首版移植时删除；后以可选模块 <code>oil_sensor.h/.cpp</code> 找回（<code>ENABLE_OIL_SENSOR</code> 默认 1，标定参数原样保留，改为注入本地帧缓存，README 第九节；运行时<b>自动识别是否接入</b>：两路都未接则不发 0x7E0，接上 ≈125ms 上线、拔掉 5s 下线）</td></tr>
 <tr><td>platformio.ini</td><td><s>删除</s></td><td>改用 Arduino IDE 草图结构（brz-can/brz-can.ino）</td></tr>
 <tr><td>docs/ZD8.rcz</td><td><b>复用</b></td><td>作者从 ZD8 实车导出的 RaceChrono PID 配置，直接导入</td></tr>
 </table>
 <div class="panel info"><b>为什么 CAN 保持 LISTEN_ONLY</b>：旧方案为"转发 CAN2"曾把模式改成 NORMAL。NORMAL 模式节点会应答（ACK）总线报文、会发错误帧——固件一死机就可能往车上扔错误帧。新板没有 CAN2、固件纯监听，LISTEN_ONLY 让节点从电气上<b>不可能</b>影响车辆总线，这是安全上限最高的选择。</div>
-<div class="panel info"><b>机油数据怎么来（2026-12 查证）</b>：26 BRZ（FA24）原厂只有机油压力<b>开关</b>（25240KA041，低压报警灯用），CAN 上没有连续压力值；机油<b>温度</b>是 CAN 原生信号——0x345 (837) @10Hz，字节 D-40 即 ℃，ZD8.rcz 已配好，导入即可用。<b>压力曲线</b>需外接传感器：固件已备可选模块 <code>oil_sensor.h/.cpp</code>（PST-F1 标定，40Hz 采样 → 虚拟 CAN 帧 0x7E0 → BLE，不发车辆总线），接线与开启方法见 README 第九节。车辆信息<b>可读性清单</b>（现在就能读的 20 项 + 读不到的四类：未解码帧 / DCM 口独占帧 / OBD 请求式 / 原厂未装，含逐帧频率与解锁路线）见 README 第八节。</div>
+<div class="panel info"><b>机油数据怎么来（2026-12 查证）</b>：26 BRZ（FA24）原厂只有机油压力<b>开关</b>（25240KA041，低压报警灯用），CAN 上没有连续压力值；机油<b>温度</b>是 CAN 原生信号——0x345 (837) @10Hz，字节 D-40 即 ℃，ZD8.rcz 已配好，导入即可用。<b>压力曲线</b>需外接传感器：固件已备可选模块 <code>oil_sensor.h/.cpp</code>（PST-F1 标定，40Hz 采样 → 虚拟 CAN 帧 0x7E0 → BLE，不发车辆总线；<b>自动识别是否接入</b>，没接不影响任何功能），接线见 README 第九节。车辆信息<b>可读性清单</b>（现在就能读的 20 项 + 读不到的四类：未解码帧 / DCM 口独占帧 / OBD 请求式 / 原厂未装，含逐帧频率与解锁路线）见 README 第八节。</div>
 
 <!-- ============ 5 ============ -->
 <h2 id="s5">5 · 开发环境（Arduino IDE）</h2>
 <ol class="steps">
 <li class="step">打开 Arduino IDE → <span class="kbd">Arduino IDE</span> → <span class="kbd">Settings…</span>（Win: 文件→首选项），<b>附加开发板管理器网址</b>填：<br><code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code><br><small>下载不动就挂代理，或换镜像 <code>https://espressif.cn.github.io/arduino-esp32/package_esp32_index.json</code></small></li>
 <li class="step"><b>工具 → 开发板 → 开发板管理器</b>，搜 <code>esp32</code>，安装 <b>esp32 by Espressif Systems</b>（3.x，几百 MB，一次装好）。</li>
-<li class="step"><b>项目 → 库管理</b>，搜 <code>TinyGPSPlus</code>，装 <b>TinyGPSPlus by Mikal Hart</b>（1.1.x）。</li>
+<li class="step">无需装库：TinyGPSPlus <b>v1.1.0 已内嵌草图根目录</b>（LGPL-2.1，官方 master 原样拷入，自动优先于本机旧版库）。</li>
 <li class="step">用 IDE 打开 <code>brz-can/brz-can.ino</code>（草图=同名文件夹，整个文件夹就是固件源码）。</li>
 <li class="step">照下表设置 <b>工具</b> 菜单（Waveshare 板 = ESP32S3 Dev Module 通用模板）：
 <pre>Board:            ESP32S3 Dev Module
@@ -224,7 +224,7 @@ USB CDC On Boot:  Enabled          ← 串口监视器靠它
 CPU Frequency:    240MHz
 Flash Mode:       QIO 80MHz
 Flash Size:       16MB (128Mb)
-Partition Scheme: 16M Flash (3MB APP/9.9MB FATFS)
+Partition Scheme: 16M Flash (2MB APP/12.5MB FATFS)
 PSRAM:            OPI PSRAM
 Upload Speed:     921600
 USB Mode:         Hardware CDC and JTAG
@@ -330,7 +330,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <tr><th>症状</th><th>最可能原因</th><th>处置</th></tr>
 <tr><td>串口监视器无输出</td><td>USB CDC On Boot 没开</td><td>工具菜单打开该选项重烧；确认波特率 115200</td></tr>
 <tr><td>上传报 "Failed to connect"</td><td>串口被占用 / 板子没进下载模式</td><td>关掉所有串口助手；按住板背 BOOT 再点上传</td></tr>
-<tr><td>编译报 <code>TinyGPSPlus.h: No such file</code></td><td>库没装</td><td>库管理装 TinyGPSPlus by Mikal Hart</td></tr>
+<tr><td>编译报 <code>TinyGPSPlus.h: No such file</code></td><td>内嵌库文件被移走</td><td>确认草图根目录有 TinyGPS++.h / TinyGPS++.cpp / TinyGPSPlus.h（git checkout 还原）</td></tr>
 <tr><td>编译报 BLE 相关错误</td><td>esp32 core 版本太老</td><td>开发板管理器升级 esp32 到 3.x</td></tr>
 <tr><td>nRF Connect 搜不到设备</td><td>固件未启动 / 蓝牙栈挂了</td><td>看串口日志；若反复重启看 panic 栈回传给 AI</td></tr>
 <tr><td>RaceChrono 连上但马上断开</td><td>手机省电杀后台</td><td>RaceChrono 加后台白名单；关掉其他占蓝牙的 App</td></tr>
@@ -390,7 +390,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <h3>临时调试开关（需要时 AI 会给你补丁）</h3>
 <p>固件预留了两个低成本调试点：<code>gps_tasks.cpp</code> 的读循环里加一行打印 NMEA 流量、<code>can_tasks.cpp</code> 收帧循环里加一行打印 CAN ID——需要时向 AI 要"调试补丁"，粘贴即可。</p>
 
-<p class="sub" style="margin-top:3em">文档版本 v2.2 · 2026-12-02 更新（车内走线设计迁至姊妹方案 display/；路线图新增 M5 可视化/报警头） · 固件 GPL-3.0 · 方案书随仓库更新</p>
+<p class="sub" style="margin-top:3em">文档版本 v2.3 · 2026-12-02 更新（机油/GPS 模块<b>接入自动识别</b>：没接不影响运行；TinyGPSPlus 1.1.0 内嵌草图免装库；esp32 3.3.12 全量编译通过） · 固件 GPL-3.0 · 方案书随仓库更新</p>
 </main>
 </div>
 </body>

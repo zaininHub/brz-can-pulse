@@ -25,7 +25,11 @@
 #include <Arduino.h>
 #include <BLE2902.h>
 #include <BLEDevice.h>
-#include "esp_gatt_common_api.h"
+// 注意：不再包含 esp_gatt_common_api.h —— 那是 bluedroid 栈的私有头。
+// ESP32-S3 的 ESP-IDF 预编译库(3.3.12)只带 NimBLE 蓝牙栈（sdkconfig 里
+// CONFIG_BT_NIMBLE_ENABLED=y、bluedroid 关闭），Arduino BLE 库在 S3 上自动
+// 以 NimBLE 形态编译。上游 can-pulse 摸 bluedroid API 的两处已改为栈无关写法：
+// onConnect 回调签名与发送配额闸门（见下方 ServerCallbacks 和 bleCanSendNotification）。
 #include <freertos/queue.h>
 #include "rc_ble_helper.h"
 #include "esp_log.h"
@@ -81,11 +85,14 @@ uint16_t g_rcBleConnId;
  */
 class ServerCallbacks : public BLEServerCallbacks {
 	public:
-	void onConnect(BLEServer*, esp_ble_gatts_cb_param_t* param) override {
+	void onConnect(BLEServer*, ble_gap_conn_desc* desc) override {
 		// 置位“已连接”标志：推送任务看到它才开始向手机发数据。
 		g_rcBleConnected = true;
 		// 记下 BLE 栈分配的连接 ID（之后查询发送配额等 API 都要靠它指明“哪条连接”）。
-		g_rcBleConnId = param->connect.conn_id;
+		// NimBLE 栈：连接编号在 gap 连接描述符(desc)的 conn_handle 字段里。
+		// （bluedroid 版签名是 esp_ble_gatts_cb_param_t* + param->connect.conn_id，
+		//  S3 的 3.3.12 SDK 只有 NimBLE 栈，故用 NimBLE 签名。）
+		g_rcBleConnId = desc->conn_handle;
 		ESP_LOGI(TAG, "RaceChrono connected");
 	}
 	void onDisconnect(BLEServer* server) override {
@@ -124,16 +131,17 @@ class ServerCallbacks : public BLEServerCallbacks {
 class FilterCallbacks : public BLECharacteristicCallbacks {
 	public:
 	void onWrite(BLECharacteristic* characteristic) override {
-		// 取出手机写入的原始字节（std::string 在这里只是字节容器，不是文本）。
-		auto value = characteristic->getValue();
+		// 取出手机写入的原始字节。NimBLE 合并版 BLE 库的 getValue() 返回 Arduino String（不是 std::string），
+		// 下面的 empty()/c_str()/length() 用法都按 String 来；parseFilterRequest 需要 std::string，就地包一层转换。
+		const String value = characteristic->getValue();  // NimBLE 合并版返回 Arduino String
 
 		// 空写入直接忽略。
-		if (value.empty()) return;
+		if (value.isEmpty()) return;  // Arduino String 的判空方法（std::string 是 empty()）
 
 		// 解析结果放进这个结构。
 		RcFilterRequest msg{};
 		// 按协议格式解析（命令类型+参数，详见 rc_ble_helper.cpp 的 parseFilterRequest）；长度不对/命令未知都算失败。
-		if (!parseFilterRequest(value, msg)) {
+		if (!parseFilterRequest(std::string(value.c_str(), value.length()), msg)) {  // String→std::string 字节容器转换
 			ESP_LOGE(TAG, "Invalid RaceChrono filter payload");
 			return;
 		}
@@ -217,10 +225,11 @@ void initRaceChronoBle() {
 /*
  * 【中文说明】判断“此刻能否立即发送一条 notify”。
  *
- * 蓝牙控制器采用“信用”(credit)流控：每条连接同时只允许有限个数据包在途，
- * esp_ble_get_cur_sendable_packets_num(连接ID) 返回当前还能立即发出的包数；配额为 0 时再发
- * 会失败甚至报 “Unknown connection ID”、L2CAP 之类的错误。本函数先确认已连接
- * （连接标志有效且连接 ID 不是 0xFFFF 哨兵），再确认配额 > 0，两个条件都满足才放行。
+ * 蓝牙控制器采用“信用”(credit)流控：每条连接同时只允许有限个数据包在途。
+ * bluedroid 栈提供 esp_ble_get_cur_sendable_packets_num(连接ID) 查询剩余配额，
+ * 配额为 0 时再发会失败甚至报 “Unknown connection ID”、L2CAP 之类的错误；
+ * NimBLE 栈没有这个查询 API，缓冲不足时协议栈自行安全丢弃。本函数先确认已连接
+ * （连接标志有效且连接 ID 不是 0xFFFF 哨兵），再按栈分别处理（见实现）。
  * rc_ble_tasks 的高频推送任务每轮都用它当闸门，避免撑爆控制器发送缓冲。
  * 返回值：true = 现在能发一条；false = 不能发（未连接或没配额）。
  */
@@ -230,12 +239,14 @@ void initRaceChronoBle() {
  * This function verifies two conditions before allowing a notify operation:
  *
  * 1. A valid BLE connection is active.
- * 2. The BLE stack has available transmit credits (ACL packets).
+ * 2. The BLE stack has transmit headroom (credits on bluedroid; on NimBLE the
+ *    stack silently drops when buffers run out, so it always reports ready).
  *
  * The ESP32 BLE controller limits how many packets can be in-flight at any
- * given time. `esp_ble_get_cur_sendable_packets_num()` exposes the remaining
- * transmit credits for the current connection. When this reaches zero,
- * additional notifications will fail or return errors.
+ * given time. On the bluedroid stack `esp_ble_get_cur_sendable_packets_num()`
+ * exposes the remaining transmit credits; when it reaches zero, additional
+ * notifications would fail. The NimBLE stack has no such query and drops
+ * excess notifications safely instead.
  *
  * This function is intended to be used as a guard in high-frequency notify
  * tasks (e.g. CAN or GPS streaming) to prevent:
@@ -247,10 +258,22 @@ void initRaceChronoBle() {
 bool bleCanSendNotification() {
     // 检查 1：确实有手机连着（连接标志有效、连接 ID 不是哨兵值）。
     if (!g_rcBleConnected || g_rcBleConnId == kInvalidBleConnId) return false;
+#if defined(CONFIG_BLUEDROID_ENABLED)
+    // bluedroid 栈（ESP32 经典款等）：显式信用流控，配额为 0 时必须停手。
     // 检查 2：向协议栈查询这条连接剩余的“发送配额”（还能立即发出的包数，信用流控机制）。
     const uint16_t sendablePackets = esp_ble_get_cur_sendable_packets_num(g_rcBleConnId);
     // 配额至少还剩 1 个包才放行。
     return sendablePackets > 0;
+#elif defined(CONFIG_NIMBLE_ENABLED)
+    // NimBLE 栈（ESP32-C3/S3 等的 3.x SDK 唯一预编译栈）：没有等价的“剩余配额”
+    // 查询 API。缓冲不足时协议栈会自己安全地丢弃 notify（ble_gatts_notify_custom
+    // 返回 ENOMEM，库把它记为一次 onStatus 错误回调，不会崩），所以这里放行、
+    // 交给栈自限流。高频推送任务的 20Hz/50Hz 节奏本身远低于蓝牙带宽上限。
+    return true;
+#else
+    // 两个栈都没启用：蓝牙根本没编进固件，闸门保持关闭。
+    return false;
+#endif
 }
 
 /*

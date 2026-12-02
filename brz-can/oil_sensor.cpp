@@ -1,9 +1,12 @@
-/* oil_sensor.cpp — 机油传感器实现：ADC 采样 → 物理量换算 → 打包 → 注入 CAN 帧缓存。
+/* oil_sensor.cpp — 机油传感器实现：ADC 采样 → 接入自动识别 → 物理量换算 → 注入 CAN 帧缓存。
  *
  * 数据流位置：传感器两路模拟电压（压力 0.32-2.88V 分压 / 温度 NTC 分压）→ GPIO8/9 的
- * ADC → 换算成 0.1psi / 0.1℃ 定标的整数 → 打包 4 字节小端 → updateCanFrameCache()
- * 写进 can_frame_cache（can_frame_cache.cpp）→ rc_ble_tasks.cpp 的 CAN 推送任务原样
- * 发给手机 RaceChrono。数值模型移植自上游 DinoLeung/can-pulse（GPL-3.0，见下方大段注释）。
+ * ADC → 【接入自动识别】（没接传感器时读数呈哨兵态，状态机据此判定，见 oil_sensor.h
+ * 的 OilChannelPresence）→ 换算成 0.1psi / 0.1℃ 定标的整数 → 打包 4 字节小端 →
+ * updateCanFrameCache() 写进 can_frame_cache（can_frame_cache.cpp）→ rc_ble_tasks.cpp
+ * 的 CAN 推送任务原样发给手机 RaceChrono。两路都未接入时【完全不注入 0x7E0】，
+ * RaceChrono 里干脆没有这个通道的数据——这就是"没接也不影响正常运行"。
+ * 数值模型移植自上游 DinoLeung/can-pulse（GPL-3.0，见下方大段注释）。
  *
  * 本文件用到的概念（oil_sensor.h 文件头已有编译开关/ADC/GPIO 简介）：
  * - FreeRTOS 周期任务：两个常驻任务各自 while(true){ 干活; vTaskDelay(周期); }——
@@ -41,8 +44,17 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <math.h>
+#include <esp_log.h>
 
 #include "can_frame_cache.h"
+
+// 日志标签：接入/断开各打一条日志，串口监视器按 "oil" 过滤即可看到。
+static const char *TAG = "oil";
+
+// ---- 接入自动识别状态机（规则见 oil_sensor.h 的 OilChannelPresence）----
+// 两路通道各养一个状态机；采样任务独写、上报任务只读 connected 位（bool 原子）。
+static OilChannelPresence g_pressurePresence;
+static OilChannelPresence g_tempPresence;
 
 // ---- 标定常量（与上游 lib/sensor_math 完全一致，对应 Bosch PST-F1 子板）----
 
@@ -143,7 +155,8 @@ static int16_t readTemperatureC10() {
 	return (int16_t)roundf(tempC * 10.0f);
 }
 
-/* 采样任务（40Hz，钉在核 0）：把两路传感器各读一次，写进 volatile 共享变量供上报任务取用。
+/* 采样任务（40Hz，钉在核 0）：把两路传感器各读一次，喂给接入识别状态机，
+ * 写进 volatile 共享变量供上报任务取用；接入/断开翻转时各打一条日志。
  * 参数：pvParameters —— xTaskCreatePinnedToCore 传入的通用参数，本任务不用，(void) 消警告。
  * 返回值：无（while(true) 常驻）。
  */
@@ -156,11 +169,21 @@ static void sampleOilSensorTask(void* pvParameters) {
 	analogSetPinAttenuation(OIL_PRESSURE_PIN, ADC_11db);
 	analogSetPinAttenuation(OIL_TEMPERATURE_PIN, ADC_11db);
 
-	// 主循环：每 25ms（40Hz）刷新一次共享变量；vTaskDelay 让出 CPU——周期任务不睡会
-	// 触发看门狗复位并饿死同核低优先级任务。
 	while (true) {
-		g_oilPressurePsi10 = readPressurePsi10();
-		g_oilTempC10 = readTemperatureC10();
+		// 40Hz 采样循环：把两路传感器各读一次，喂给接入识别状态机，写进
+		// volatile 共享变量供上报任务取用；接入/断开翻转时各打一条日志。
+		const int16_t psi10 = readPressurePsi10();
+		const int16_t tempC10 = readTemperatureC10();
+		// 喂状态机：读数不是哨兵值就算"有效"。feed() 返回 true=状态刚翻转，
+		// 各打一条日志（上线/下线终身各一次的量级，不刷屏）。
+		if (g_pressurePresence.feed(psi10 != INVALID_SENTINEL)) {
+			ESP_LOGI(TAG, "压力通道%s", g_pressurePresence.connected ? "已接入" : "已断开");
+		}
+		if (g_tempPresence.feed(tempC10 != INVALID_SENTINEL)) {
+			ESP_LOGI(TAG, "温度通道%s", g_tempPresence.connected ? "已接入" : "已断开");
+		}
+		g_oilPressurePsi10 = psi10;
+		g_oilTempC10 = tempC10;
 		vTaskDelay(SAMPLE_PERIOD_TICKS);
 	}
 }
@@ -168,6 +191,8 @@ static void sampleOilSensorTask(void* pvParameters) {
 /* 上报任务（20Hz，钉在核 0）：每 50ms 把共享变量里的最新压力/温度打包成 4 字节，
  * 以 CAN 帧 0x7E0（标准帧，DLC=4）注入 can_frame_cache；此后它与真实车辆 CAN 帧走
  * 同一条 BLE 通道（由 rc_ble_tasks.cpp 的 CAN 推送任务发出），手机按帧 ID 区分。
+ * 【两路都未接入时直接跳过注入】——不给 RaceChrono 送哨兵值假数据，通道在手机上
+ * 就是"没有数据"，而不是一条 3276.7 的异常线。
  * 参数：pvParameters 不用；返回值：无（while(true) 常驻）。
  * 4 字节布局（小端=低字节在前，配套 README 里的 RaceChrono 小端解码公式）：
  *   data[0..1] = 压力×10（int16），data[2..3] = 温度×10（int16）。
@@ -178,9 +203,16 @@ static void transmitOilSensorTask(void* pvParameters) {
 	uint8_t data[4] = {0};
 
 	while (true) {
+		// 接入门禁：两路都未接入 → 这一拍什么都不发（采样任务还在跑，随时监测
+		// 传感器是否被接上，接上后约 125ms 内本任务自动开始注入）。
+		if (!g_pressurePresence.connected && !g_tempPresence.connected) {
+			vTaskDelay(TRANSMIT_PERIOD_TICKS);
+			continue; // continue=直接跳回 while 开头进入下一轮
+		}
 		// 小端打包（注意：上游是大端；此处与 README 里的 RaceChrono 公式配套）
 		// 先把两个 volatile 值拷进局部变量再拆字节：每个值只读一次内存，且保证拆出的
-		// 两个字节来自同一时刻的同一份数据。
+		// 两个字节来自同一时刻的同一份数据。未接入的那一路保持哨兵值 32767
+		// （×0.1=3276.7，RaceChrono 图上一眼可辨），只送真实的那一路。
 		const int16_t psi10 = g_oilPressurePsi10;
 		const int16_t tempC10 = g_oilTempC10;
 		// 拆字节（& 0xFF 取低 8 位；>> 8 右移 8 位后再取高 8 位）：低字节在前 = 小端。
@@ -195,5 +227,12 @@ static void transmitOilSensorTask(void* pvParameters) {
 		vTaskDelay(TRANSMIT_PERIOD_TICKS);
 	}
 }
+
+/* ---- 接入状态查询（声明见 oil_sensor.h）----
+ * 采样任务写 connected、这里读：单字节 bool 读取在 ESP32 上是原子的，
+ * 不需要再加锁；读到的是"某一瞬间的状态"，对状态查询场景足够。
+ */
+bool oilPressureSensorConnected() { return g_pressurePresence.connected; }
+bool oilTemperatureSensorConnected() { return g_tempPresence.connected; }
 
 #endif // ENABLE_OIL_SENSOR

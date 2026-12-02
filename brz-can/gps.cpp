@@ -119,6 +119,41 @@ static void sendPairCommand(const char* body) {
  *
  * @return true when the serial port opened successfully.
  */
+
+// ============================================================================
+// 模块接入自动识别状态（规则见 gps.h 大段注释）
+// volatile：状态由 gps_tasks 的任务写、报警等任务读，禁止寄存器缓存式优化。
+// ============================================================================
+static volatile bool s_moduleConnected = false; // 收到过 NMEA 字节即 true
+static bool s_absenceLogged = false;            // "未接入"提示只打一次（仅本任务读写，无需 volatile）
+static uint32_t s_firstPollMs = 0;              // 第一次 poll 的时刻，10s 倒计时从这里起算
+
+void gpsNoteUartActivity() {
+	if (!s_moduleConnected) {
+		// 开机以来第一次收到 GPS 字节：翻转状态 + 打一条日志（终身一次量级）。
+		s_moduleConnected = true;
+		ESP_LOGI(TAG, "GPS module detected (NMEA data received)");
+	}
+}
+
+void gpsPollModulePresence() {
+	const uint32_t now = millis();
+	// Arduino 的 millis()：上电以来经过的毫秒数（约 49 天后回绕，这里不涉及）。
+	if (s_firstPollMs == 0) {
+		s_firstPollMs = now; // 第一拍：记住起点，10 秒判定从现在开始数
+		return;
+	}
+	if (!s_moduleConnected && !s_absenceLogged && now - s_firstPollMs >= 10000) {
+		// 开机 10 秒仍一个字节都没有 → 模块没接。打一条就闭嘴，固件照常跑：
+		// CAN 数据、蓝牙、报警全部不受影响（报警侧用 gpsModuleConnected() 屏蔽
+		// "无定位"误报）。之后热插拔上模块，gpsNoteUartActivity() 会自动上线。
+		s_absenceLogged = true;
+		ESP_LOGW(TAG, "GPS module not detected (no NMEA for 10s) - running CAN-only");
+	}
+}
+
+bool gpsModuleConnected() { return s_moduleConnected; }
+
 bool initGps() {
 	g_gpsSerial.begin(GPS_BAUD_RATE, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
 	// 按波特率 115200、8N1 帧格式打开串口；参数依次：波特率、格式、RX 脚、TX 脚。

@@ -10,7 +10,7 @@
  * 整个系统的数据流（谁把数据交给谁）：
  *   车辆 CAN 总线 → can_bus（收帧）→ can_tasks（后台收）→ can_frame_cache（缓存）─┐
  *   GPS 模块 → gps（串口读写）→ gps_tasks（后台解析）→ gps_cache（缓存）        ├─→ rc_ble_tasks（定时取数打包）→ rc_ble（蓝牙发出）→ 手机 RaceChrono
- *   （可选）外接机油传感器 → oil_sensor ────────────────────────────────────────┘
+ *   （可选）外接机油传感器 → oil_sensor（自动识别是否接入，没接则不上发）──┘
  *
  * 各文件分工一句话版：
  *   can_bus / gps / rc_ble   — 三个硬件接口的初始化
@@ -18,13 +18,14 @@
  *   can_frame_cache / gps_cache — 中转仓库：采集线程写入、发送线程读取
  *   rc_ble_helper            — 把数据打包成 RaceChrono App 认识的二进制格式
  *   rc_ble_tasks             — 后台任务：定时取缓存、打包、经蓝牙推给手机
- *   oil_sensor               — 可选模块：外接机油压力/温度传感器（默认关闭）
+ *   oil_sensor               — 可选模块：外接机油压力/温度传感器（编译开启后运行时
+ *                              自动识别是否接入，没接不影响其余功能）
  */
 #include <Arduino.h>
 #include "can_bus.h"      // CAN 总线初始化：接入车辆总线，只听不说（详见 can_bus.h）
 #include "gps.h"          // GPS 模块初始化：配置 LC76G 五星座、10Hz 定位输出
 #include "rc_ble.h"       // 蓝牙初始化：对外广播，等待手机 RaceChrono App 来连接
-#include "oil_sensor.h" // 可选外接机油压力/温度传感器，默认关闭（ENABLE_OIL_SENSOR=0）
+#include "oil_sensor.h" // 可选外接机油压力/温度传感器：编译开启后运行时自动识别是否接入
 #include "can_tasks.h"    // 后台任务：持续接收 CAN 报文，存入 can_frame_cache
 #include "gps_tasks.h"    // 后台任务：持续读取 GPS，解析后存入 gps_cache
 #include "rc_ble_tasks.h" // 后台任务：定时取两个缓存的数据，打包经蓝牙发给手机
@@ -35,13 +36,13 @@
 // 注意顺序——必须先有"仓库"（初始化），后启动"搬运工"（任务）。
 void setup() {
 	initCanBus();         // 1. 启动 CAN 控制器（只收不发，绝不会干扰车辆总线，安全）
-	initGps();            // 2. 配置 GPS 模块（五星座同收、每秒 10 次定位）
+	initGps();            // 2. 配置 GPS 模块（五星座同收、每秒 10 次；模块没接则自动按仅 CAN 模式运行）
 	initRaceChronoBle();  // 3. 启动蓝牙广播，设备名 "BRZ CAN Pulse"，等手机来连
 
 	startCanTasks(0);     // 4. 启动 CAN 收帧任务，跑在 CPU 核心 0（参数是核心编号）
 	startGpsTasks(1);     // 5. 启动 GPS 解析任务，跑在 CPU 核心 1（双核各干各的，互不抢）
-#if ENABLE_OIL_SENSOR   // 6. （可选）机油传感器任务——编译开关为 0 时，下面这行编译时直接不存在
-	startOilSensorTasks();
+#if ENABLE_OIL_SENSOR   // 6. （可选）机油传感器任务——编译开关为 0 时完全不存在；
+	startOilSensorTasks(); //   为 1 时自动识别传感器是否接入，没接就不注入数据（见 oil_sensor.h）
 #endif
 	startRaceChronoTasks(); // 7. 启动蓝牙发送任务：定时打包缓存数据推给手机
 	startAlarmTasks(1);         // 8. 报警判定 + 蜂鸣（含 MAX98357 报警音任务，见 alarm_config.h）

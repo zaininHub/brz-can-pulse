@@ -15,6 +15,7 @@
 #include "alarm_sound.h"
 #include "can_decode.h"
 #include "can_frame_cache.h"
+#include "gps.h" // gpsModuleConnected()：GPS 模块接入检测（见 gps.h）
 #include "gps_cache.h"
 #include "telemetry_link.h"
 #include "telemetry_proto.h"
@@ -68,13 +69,21 @@ void alarmTask(void* /*pvParameters*/) {
 		if (s_engine.feedCanAge(static_cast<uint16_t>(canAge), now, ev)) dispatchEvent(ev);
 
 		// ---- GPS 定位状态 ----
-		// 注意：get() 只在 GPS 任务刚存了新数据时才覆盖拷贝（pendingNotify 门），
-		// 没有新数据时 o_cache 原样不动。所以必须持有「最近一次快照」——
-		// 用局部变量会在 GPS 短暂无更新时读到未初始化的栈垃圾。
-		static GpsCache s_gpsSnap = {}; // 零初始化 = locationValid=false：还没数据按无定位处理
-		int8_t syncBits = 0;
-		g_gpsCacheStore.get(s_gpsSnap, syncBits); // 返回值只表示「这次有新数据」，快照两种情况都可用
-		if (s_engine.feedGpsFix(s_gpsSnap.locationValid, now, ev)) dispatchEvent(ev);
+		// 模块接入门禁：「没接 GPS」≠「有 GPS 但没定位」，两者不该同样报警。
+		// gpsModuleConnected()（见 gps.h）= 开机以来 GPS 串口收到过 NMEA 字节：
+		//   - 未接入 → 干脆不喂引擎。AlarmEngine 从 begin() 起保持 NORMAL，
+		//     永不触发 GPS_NOFIX 报警；将来模块一插上（热插拔也行）字节一到，
+		//     门禁自动放行，正常的定位超时监控即刻生效。
+		//   - 已接入 → 照常喂：定位失败（隧道、冷启动超时）仍按原逻辑报警。
+		if (gpsModuleConnected()) {
+			// 注意：get() 只在 GPS 任务刚存了新数据时才覆盖拷贝（pendingNotify 门），
+			// 没有新数据时 s_gpsSnap 原样不动。所以必须持有「最近一次快照」——
+			// 用局部变量会在 GPS 短暂无更新时读到未初始化的栈垃圾。
+			static GpsCache s_gpsSnap = {}; // 零初始化 = locationValid=false：还没数据按无定位处理
+			int8_t syncBits = 0;
+			g_gpsCacheStore.get(s_gpsSnap, syncBits); // 返回值只表示「这次有新数据」，快照两种情况都可用
+			if (s_engine.feedGpsFix(s_gpsSnap.locationValid, now, ev)) dispatchEvent(ev);
+		}
 	}
 }
 

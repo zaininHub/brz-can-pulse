@@ -37,11 +37,14 @@ static constexpr uint32_t CAN_BITRATE = 500000;
 
 bool initCanBus() {
 	// 通用配置结构体：装收发引脚、工作模式、接收队列长度等。xxx_DEFAULT 宏先填入官方默认值，下面几行再按本项目需要覆盖。
-	twai_general_config_t generalConfig = TWAI_GENERAL_CONFIG_DEFAULT(CAN_TX_PIN, CAN_RX_PIN);
+	// 注意：ESP-IDF 5.5 起 TWAI_GENERAL_CONFIG_DEFAULT 需要 3 个实参（TX 脚 / RX 脚 / 工作模式），
+	// 旧版 2 参写法在 3.3.12 板包上编译不过。
+	twai_general_config_t generalConfig =
+		TWAI_GENERAL_CONFIG_DEFAULT(CAN_TX_PIN, CAN_RX_PIN, TWAI_MODE_LISTEN_ONLY);
 	// Listen-only: purely passive tap. The node never ACKs, transmits or
 	// generates error frames, so it cannot corrupt the vehicle bus even if
 	// the firmware crashes mid-frame.
-	generalConfig.mode = TWAI_MODE_LISTEN_ONLY;
+	// （只听模式已在上面第三个实参里设置：从不 ACK、从不发帧、不发错误帧，固件崩了也污染不了车辆总线。）
 	// 驱动接收队列长度：最多先缓存 64 帧。500 kbit/s 下总线帧很密，缓冲给大一点，任务来不及读时不容易丢帧。
 	generalConfig.rx_queue_len = 64;
 
