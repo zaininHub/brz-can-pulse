@@ -55,7 +55,7 @@ void setup() {
 #if ARDUINO_USB_CDC_ON_BOOT
 	Serial.begin(115200);            // USB CDC：串口监视器看日志（115200）
 	esp_log_set_vprintf(cdc_log_vprintf);  // 日志 → USB CDC（上面函数）
-	esp_log_level_set("*", ESP_LOG_INFO);  // 打 INFO 及以上级别
+	esp_log_level_set("*", ESP_LOG_DEBUG);  // 诊断期：放行 NimBLE host 的 DEBUG 日志（看 App 的 ATT 交互）；定位后改回 ESP_LOG_INFO
 #endif
 	initCanBus();         // 1. 启动 CAN 控制器（只收不发，绝不会干扰车辆总线，安全）
 	initGps();            // 2. 配置 GPS 模块（五星座同收、每秒 10 次；模块没接则自动按仅 CAN 模式运行）

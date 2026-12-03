@@ -12,7 +12,7 @@
  *   服务里再分一个个“特征值(Characteristic)”，每个特征值就是一个有 UUID 编号、可读/可写/可推送的数据槽。
  * - UUID：给服务/特征值编号的“身份证号”，本协议用 16 位短 UUID（如 0x1FF8）。
  * - notify（推送）：服务端主动把新数据推给手机，无需手机反复来“读”；本项目的数据全靠 notify 发。
- * - advertising（广播）：设备未连接时周期性喊话“我叫 BRZ CAN Pulse、我有 0x1FF8 服务”，手机靠它发现设备。
+ * - advertising（广播）：设备未连接时周期性喊话“我叫 Jackies BRZ、我有 0x1FF8 服务”，手机靠它发现设备。
  * - FreeRTOS：ESP32 固件自带的实时操作系统。任务(task)=并发线程；队列(queue)=任务间安全传数据的管道；
  *   互斥锁(mutex)=保证同一时刻只有一个任务碰共享数据的锁（本文件的 PidFilterState 就靠它保护）。
  * - volatile：告诉编译器“这个变量会被别的执行流随时改，每次都必须真读内存”，用于任务间共享的标志位。
@@ -20,19 +20,22 @@
  */
 #pragma once
 
-// ---- 头文件区：stdint（定宽整数类型）、FreeRTOS（实时操作系统：任务/队列/锁）、BLE 库（ESP32 蓝牙栈）----
+// ---- 头文件区：stdint（定宽整数类型）、FreeRTOS（实时操作系统：任务/队列/锁）、BLE 库 ----
+// BLE 库用 h2zero/NimBLE-Arduino（独立第三方库，非 esp32 core 内置 BLE 库）：
+// 换库原因——RaceChrono 安卓版连内置 BLE 库固件会“连上 1.5 秒即断”无限循环，
+// 而多个开源实证（kevenduchesneau/racechrono-diy-esp32、nbdnnm/racechrono-Display）
+// 均用 NimBLE-Arduino 库在安卓上稳定运行。版本要求 2.x（1.x 只支持 esp32 core 2.x）。
 #include <stdint.h>
 #include "FreeRTOS.h"
 #include "freertos/semphr.h"
-#include <BLE2902.h>
-#include <BLEDevice.h>
+#include <NimBLEDevice.h>
 #include <freertos/queue.h>
 
 // ---- 固件的 BLE 身份与协议常量（手机 App 按这些编号找到本设备和数据）----
 // static constexpr：static=每个包含本头文件的源文件各有一份常量（不占运行时内存）；
 // constexpr=编译期常量，编译器通常直接把数值内联进代码。
-// 蓝牙广播里显示的设备名：手机蓝牙扫描列表里看到的就是“BRZ CAN Pulse”。
-static constexpr const char* kDeviceName = "BRZ CAN Pulse";
+// 蓝牙广播里显示的设备名：手机蓝牙扫描列表里看到的就是"Jackies BRZ"。
+static constexpr const char* kDeviceName = "Jackies BRZ";
 // RaceChrono DIY BLE 协议约定的服务 UUID：0x1FF8。广播包里带上它，App 扫描时据此认出本设备，连上后到这个服务下找各特征值。
 static constexpr uint16_t kServiceUuid = 0x1FF8;
 // CAN 数据主特征值 UUID（0x0001）：固件通过它向手机 notify 推送 CAN 帧数据。
@@ -100,14 +103,14 @@ extern PidFilterState g_rcPidFilterState;
 // 过滤命令请求队列（FreeRTOS 队列）：手机写来的订阅命令先入此队列，推送任务异步取走处理——回调里只入队不干活。
 extern QueueHandle_t g_rcPidFilterRequestQueue;
 
-// BLE GATT 服务端对象（BLEServer=服务端；GATT 概念见文件头注释），由 initRaceChronoBle() 创建。
-extern BLEServer* g_rcBleServer;
+// BLE GATT 服务端对象（NimBLEServer=服务端；GATT 概念见文件头注释），由 initRaceChronoBle() 创建。
+extern NimBLEServer* g_rcBleServer;
 // CAN 主特征值(0x0001)对象：推送任务对它 setValue+notify，CAN 数据就从这发给手机。
-extern BLECharacteristic* g_rcBleMainChar;
+extern NimBLECharacteristic* g_rcBleMainChar;
 // GPS 主特征值(0x0003)对象：推送任务对它 setValue+notify，GPS 数据从这发出。
-extern BLECharacteristic* g_rcBleGpsMainChar;
+extern NimBLECharacteristic* g_rcBleGpsMainChar;
 // GPS 时间特征值(0x0004)对象：推送任务对它 setValue+notify，日期小时从这发出。
-extern BLECharacteristic* g_rcBleGpsTimeChar;
+extern NimBLECharacteristic* g_rcBleGpsTimeChar;
 // “手机是否已连接”标志。volatile：它由 BLE 回调写、推送任务读，volatile 强制每次都从内存真读，
 // 防止编译器把它缓存进寄存器、导致一个任务改了另一个任务看不见。
 extern volatile bool g_rcBleConnected;

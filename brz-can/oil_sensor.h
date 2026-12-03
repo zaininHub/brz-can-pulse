@@ -43,7 +43,7 @@
 // 编译开关：默认 1 = 编进固件，运行时自动识别传感器是否接入（没接=零影响，
 // 接上=约 125ms 内自动上线）。要彻底裁剪（连任务都不占 Flash/RAM）才改成 0。
 #ifndef ENABLE_OIL_SENSOR
-#define ENABLE_OIL_SENSOR 1
+#define ENABLE_OIL_SENSOR 0  // 裸板调试期关闭：浮空引脚会被自动识别误判成已接入、合成 0x7E0 假帧（2026-12-03）；接好机油传感器后改回 1
 #endif
 
 // 传感器信号接入的 GPIO。本板（微雪 ESP32-S3-RS485-CAN，16MB OPI PSRAM）
