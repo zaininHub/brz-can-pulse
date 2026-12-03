@@ -8,6 +8,17 @@
 - 新项目方案书（锁车自动收后视镜 + 自动升窗，独立 ESP32-C3 小板）：[../brz-auto-fold/docs/brz-auto-fold-solution.md](../brz-auto-fold/docs/brz-auto-fold-solution.md)
 - RaceChrono PID 配置文件（ZD8 导出，原作提供）：[docs/ZD8.rcz](docs/ZD8.rcz)
 
+**当前进度（2026-12-03）**：
+
+| 阶段 | 状态 |
+|---|---|
+| 阶段 1：台架点亮 + 烧录 | ✅ 完成 |
+| BLE → RaceChrono 连接（GPS/CAN bus/Monitor 三能力全勾） | ✅ 完成（踩坑 #1，见十二节） |
+| LC76G GPS 模块 | 📦 已到货（12-03），按 5.1 插上锁星 |
+| 阶段 3：ASC 线上车读 CAN | ⏳ 待做 |
+| 机油传感器（可选） | ⏳ 待买，装时开 `ENABLE_OIL_SENSOR` |
+| 报警头小屏（display/ 子项目） | ⏳ 固件已就绪待硬件 |
+
 ---
 
 ## 一、硬件清单
@@ -15,7 +26,7 @@
 | 物品 | 数量 | 说明 | 参考价 |
 |---|---|---|---|
 | [微雪 ESP32-S3-RS485-CAN 开发板](https://www.waveshare.net/wiki/ESP32-S3-RS485-CAN)（WiFi/BLE 版） | 1 | 主控，板载隔离 CAN 收发器 + USB-C | ¥119 |
-| [微雪 LC76G GPS 模块](https://www.waveshare.net/wiki/LC76G_GPS_Module) | 1 | SH1.0-4P 直插主板，无需接线 | ¥86 |
+| [微雪 LC76G GPS 模块](https://www.waveshare.net/wiki/LC76G_GPS_Module) | 1 | SH1.0-4P 直插主板，无需接线。**已到货** | ¥86 |
 | ASC 延长线（GR86/BRZ 16P JST 对插线） | 1 | 你已备好（带香蕉插头那条即可） | — |
 | USB-C 数据线 | 1 | 烧录/台架供电 | — |
 | 杜邦线或散线 4 根 | 4 | 延长线香蕉头 → 板上螺丝端子 | — |
@@ -48,8 +59,8 @@ ASC 接口（16P JST，对插公头侧的线序）：
    > 如果下载不动（网络原因），挂代理后重试，或用镜像：`https://espressif.cn.github.io/arduino-esp32/package_esp32_index.json`
 3. **Boards Manager** 搜索 `esp32`，安装 **esp32 by Espressif Systems**（3.x）。
 4. 用 Arduino IDE 打开 `brz-can.ino`（本文件夹就是 Arduino 草图）。
-   > **无需装任何库**：GPS 解析库 TinyGPSPlus **v1.1.0 已内嵌在草图根目录**（`TinyGPS++.h/.cpp`、`TinyGPSPlus.h`，LGPL-2.1，取自官方 master）。
-   > 它会自动优先于你本机可能装过的旧版库（1.0.3 的 API 缺 `FixQuality()`，内嵌就是为了让编译不挑环境）。BLE 库用 esp32 板包自带的，同样不用装。
+   > **GPS 解析库无需装**：TinyGPSPlus **v1.1.0 已内嵌在草图根目录**（`TinyGPS++.h/.cpp`、`TinyGPSPlus.h`，LGPL-2.1，取自官方 master）。它会自动优先于你本机可能装过的旧版库（1.0.3 的 API 缺 `FixQuality()`，内嵌就是为了让编译不挑环境）。
+   > **BLE 库要装**：Library Manager 搜 **NimBLE-Arduino**，装 **2.x**（esp32 板包自带的 BLE 库实测不行，见踩坑 #1）。
 
 ### 板子参数（Tools 菜单，逐项照抄）
 
@@ -81,12 +92,20 @@ ASC 接口（16P JST，对插公头侧的线序）：
 
 ## 五、台架测试（不上车，5 分钟）
 
-1. **BLE**：手机装 [nRF Connect](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-Mobile)，扫描应见 **BRZ CAN Pulse**。
-2. **RaceChrono 连接**：RaceChrono → 设置 → 其他设备 → 添加其他设备 → `RaceChrono DIY` → `Bluetooth LE` → 选 `BRZ CAN Pulse`。
-3. **自动识别自检**（不上车就能验）：只插主板不插 GPS → 串口 10 秒后出现一条 `gps: GPS module not detected ... running CAN-only`，固件照常跑；插上 GPS 复位 → 出现 `gps: GPS module detected (NMEA data received)`。机油传感器同理，见 9.3 的日志表。
-4. **GPS**：GPS 模块放窗边，连接后在 RaceChrono 里看 GPS 状态从"无信号"→"定位"（冷启动约 30 秒–2 分钟，室内无定位是正常的）。
+1. **BLE**：手机装 [nRF Connect](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-Mobile)，扫描应见 **Jackies BRZ**。
+2. **RaceChrono 连接**：RaceChrono → 设置 → 其他设备 → 添加其他设备 → `RaceChrono DIY` → `Bluetooth LE` → 选 `Jackies BRZ`。**GPS / CAN bus / Monitor 三个能力全勾**（固件已补齐全部特征值，勾了才不会缺数据）。
+3. **自动识别自检**（不上车就能验）：只插主板不插 GPS → 串口 10 秒后出现一条 `gps: GPS module not detected ... running CAN-only`，固件照常跑；插上 GPS 复位 → 出现 `gps: GPS module detected (NMEA data received)`。
+4. **GPS**：见下方 5.1（模块已到货）。
 5. **CAN**（可选，需车在旁边）：把 4 根线按第二节接到 ASC 延长线，钥匙 ON，RaceChrono 添加遥测频道选 `RaceChrono DIY` 下的 PID，应看到实时数值。
 6. 详细逐项验收与预期输出见 [方案书·台架测试](docs/brz-can-solution.html)。
+
+### 5.1 GPS 模块连接与验证（已到货，5 分钟）
+
+1. **认座**：主板上找白色 4 孔小座（1mm 间距），认准丝印 **GPIO1 / GPIO2 / 3V3 / GND** 的那颗——专配微雪自家模块，TX/RX 出厂已配对；丝印 SDA/SCL 的 I2C 座别插。
+2. **断电插入**：拔掉 USB → LC76G 插头对准小座（有防反插键，插不进转 180°）→ **轻按到底**到贴合板面（插一半会接触不良）。
+3. **天线**：接好天线（IPEX 头垂直按到「咔」）；摆放**有字的一面朝下**——接收面在无字那面，朝天空。
+4. **上电验证**：USB-C 接电脑 → 串口监视器 115200 → 应出现 `gps: GPS module detected (NMEA data received)`（固件支持热插拔自动识别，开机后插上也会报）。若 10 秒后报 `not detected ... running CAN-only` → 重插：查方向、按到底。
+5. **锁星必须室外**：室内锁不上卫星是物理规律，不是故障。拿到窗外/阳台/楼下空旷处，天线面朝天，**冷启动约 26–35 秒**出首次定位，之后热启动 1–2 秒（模块带备份电池，星历掉电不丢）。锁上后 RaceChrono 的 GPS 通道立刻有速度/位置。
 
 ## 六、上车
 
@@ -103,7 +122,10 @@ ASC 接口（16P JST，对插公头侧的线序）：
 | 烧录后 WiFi 蓝牙初始化失败 | 分区表不对 | Partition Scheme 选 16MB 方案重烧 |
 | nRF Connect 搜不到设备 | 固件没跑起来 | 看串口日志；确认 `RaceChrono BLE ready` |
 | RaceChrono 连上但 GPS 无效 | 室内无卫星 | 移到窗边/室外；冷启动最多 2 分钟 |
-| GPS 一直无定位 | 天线朝下/被金属挡 | 天线面朝天空，勿贴金属件 |
+| GPS 一直无定位 | 天线朝下/被金属挡 | 天线面朝天空，勿贴金属件；室内锁不上是正常的，去室外 |
+| 串口 10 秒报 GPS not detected | 模块没插好/插错座 | 断电重插 SH1.0 座（GPIO1/2 丝印那颗），按到底 |
+| RaceChrono 连上 1 秒就断、反复循环 | 设备勾选的能力固件没有对应特征值 | 本版已补齐全三能力；排查法见踩坑 #1 |
+| 串口看不到草图自己的日志（只剩库日志） | `LOG_LOCAL_LEVEL` 编号踩坑 | 见踩坑 #2，检查 tools/build.sh |
 | RaceChrono 有 GPS 无 CAN | CAN 线接反/没插好 | H/L 对调试试；确认钥匙 ON |
 | 整板无电 | 12V 端子极性 | V+=ACC 黄/红，V-=GND 棕/黑，万用表量过再接 |
 
@@ -208,7 +230,7 @@ RaceChrono → 设置 → 其他设备 → `BRZ CAN Pulse`（RaceChrono DIY / Bl
 
 ## 九、可选：外接机油压力 / 温度传感器（现在装不装都行）
 
-固件保留了上游 can-pulse 的机油传感器代码，移植为 `oil_sensor.h/.cpp`（来源 DinoLeung/can-pulse，GPL-3.0，标定参数原样保留）。**默认编译开启，且运行时自动识别有没有接**：没接传感器完全不影响正常使用（不发 0x7E0、不报错误日志），接上后约 0.1 秒内自动上线，拔掉 5 秒后自动下线——**装不装、什么时候装，都不用改代码**。（想彻底裁掉这块代码省 flash，再把 `oil_sensor.h` 里的 `ENABLE_OIL_SENSOR` 改回 `0` 即可。）
+固件保留了上游 can-pulse 的机油传感器代码，移植为 `oil_sensor.h/.cpp`（来源 DinoLeung/can-pulse，GPL-3.0，标定参数原样保留）。**当前默认编译关闭**（`oil_sensor.h` 里 `ENABLE_OIL_SENSOR 0`）：裸板阶段 GPIO8/9 悬空——分压/上拉电阻在传感器接线上、不在板上，悬空引脚 ADC 读数随机，自动识别会误判「已接入」并注入垃圾 0x7E0 帧（RaceChrono 里出现莫名其妙的「未知通道 2.0」就是这个，2026-12-03 实测）。**装传感器时**把分压/上拉电阻接好，再将 `ENABLE_OIL_SENSOR` 改 `1` 重编译即可：运行时自动识别有没有接——没接不影响正常使用（不发 0x7E0），接上约 0.1 秒自动上线，拔掉 5 秒自动下线，装不装都不用改逻辑。
 
 ### 9.1 硬件（以后加装时买）
 
@@ -239,7 +261,7 @@ RaceChrono → 设置 → 其他设备 → `BRZ CAN Pulse`（RaceChrono DIY / Bl
 
 > ⚠️ GPIO33-37 被 OPI PSRAM 占用不可用；GPIO1/2 被 GPS 占用。默认用 **GPIO8/9**（ADC1），装之前对照板上排针丝印确认。
 
-### 9.3 自动识别逻辑（默认已开启，无需改代码）
+### 9.3 自动识别逻辑（装传感器、开 ENABLE_OIL_SENSOR 后生效，无需改代码）
 
 固件会以 40Hz 采样、20Hz 把结果打包成 CAN 帧 **0x7E0（十进制 2016，标准帧）** 注入本地缓存，与车辆数据一起走 BLE。注意：这是**设备内部虚拟帧，不会发到车辆总线**（固件仍是只听模式）。
 
@@ -279,9 +301,9 @@ RaceChrono → 设置 → 其他设备 → `BRZ CAN Pulse`（RaceChrono DIY / Bl
 | 6 | GPS 硬件连接 | ASL 扩展板跳线 | SH1.0 板对板直插，零焊接 |
 | 7 | 工具链 | PlatformIO | **Arduino IDE**（本机已装） |
 | 8 | 删除 | MCP2515 CAN2 转发、机油压力/温度传感器任务 | 本板无 CAN2，未移植转发；**机油传感器保留为可选模块** `oil_sensor.*`（默认开启 + **自动识别是否接入**，见第九节；GPS 同样自动识别） |
-| 9 | BLE 库 | esp32 core 内置 BLE | **NimBLE-Arduino 2.x**（内置库在安卓 RaceChrono 下连接即被断开） |
+| 9 | BLE 库 | esp32 core 内置 BLE | **NimBLE-Arduino 2.x**（更小、社区活跃。注：当时换库试图修秒断，后证实真凶是 Monitor 校验缺失、与库无关，见踩坑 #1——但换库无坏处，保留了） |
 | 10 | Monitor 特征值 | 仅有 0x0001~0x0004 | **补齐 0x0005/0x0006**：RaceChrono 建设备勾选 Monitor 能力时校验特征值，缺失即连接 1 秒静默断开（2026-12-03 实测确诊）；当前为占位实现（空配置），**后期计划**：订阅 App 算出的圈速/delta 接车内小屏显示 |
-| 11 | 调试可读性 | 特征值无名称 | 全部 6 个特征值挂 **0x2901 用户描述符**，nRF Connect 里直接显示各自职责 |
+| 11 | 调试可读性 | 特征值无名称 | 全部 6 个特征值挂 **0x2901 用户描述符**（蓝牙标准唯一的特征值命名机制；nRF Connect 里展开特征值、读 0x2901 描述符可见。注：列表标题仍显示 Unknown——标题名来自 App 内置联盟 UUID 库，固件改不了，见踩坑 #7） |
 
 ## 十一、和 AI 协作的分工
 
@@ -295,6 +317,60 @@ RaceChrono → 设置 → 其他设备 → `BRZ CAN Pulse`（RaceChrono DIY / Bl
 1. 先只买主板 → 台架点亮 + 烧录成功（阶段 1）
 2. 加 GPS 模块 → RaceChrono 看到 GPS（阶段 2）
 3. 接 ASC 线上车 → CAN 数据出现（阶段 3）
+
+## 十二、踩坑实录（调试了三天换来的，转载请注明出处）
+
+### #1 RaceChrono「连上 1 秒就断」悬案 ⭐ 最典型
+
+- **现象**：RaceChrono（安卓）连接成功 → 1.6 秒后断开（`reason=0x213 REMOTE USER TERMINATED`），无限重连；期间**零 GATT 交互**（无 read/subscribe/write）。
+- **弯路**（都无效，勿重复）：换 BLE 库（内置 → NimBLE-Arduino 2.6，两套独立栈同症状）、清手机蓝牙缓存、重启手机、逐行比对参考实现 GATT 表（完全一致）。
+- **确诊**：用 nRF Connect 连同一个固件——一切正常（读、订阅、写、长连接全绿）→ 嫌疑收敛到 **App 侧**。RaceChrono 设备设置里去掉 Monitor 勾选后立刻握手成功 → **根因：RaceChrono 建设备时勾选的能力（GPS/CAN bus/Monitor）会逐项校验固件 GATT 特征值，缺任何一个 → 整个连接放弃**。当时固件只有 0x0001~0x0004，缺 Monitor 的 0x0005/0x0006。
+- **修复**：补齐 0x0005/0x0006（占位实现）+ 0x2901 描述符（commit 6a598ea）。三能力全勾连接稳定，0 断开。
+- **教训**：① DIY 协议的「能力勾选」= 特征值存在性校验，与硬件有没有装无关——**服务/特征值要无条件注册**，数据来不来是运行时的事（无数据=显示无信号，不报错不断线）；② 换库救不了协议层问题——两套栈同症状就是「问题不在栈」的证据；③ nRF Connect 全绿 + App 全红 = 先查 App 配置，别再钻固件。
+
+### #2 LOG_LOCAL_LEVEL 编号陷阱（日志"消失"假象）
+
+- **现象**：加了 `-DLOG_LOCAL_LEVEL=0` 想看 DEBUG 日志（以为 0=DEBUG），结果草图里**所有** ESP_LOGx 全部消失，NimBLE 库日志还在——假象「我们的回调没被触发」。
+- **根因**：IDF 的级别编号是 **0=NONE / 1=ERROR / 2=WARN / 3=INFO / 4=DEBUG / 5=VERBOSE**，0 把所有日志编译没了；NimBLE 库文件用自己的级别宏所以幸存，制造了「只有库在说话」的迷惑现场。
+- **解法**：`tools/build.sh` 里 LOGFLAG 已修正为 `-DLOG_LOCAL_LEVEL=5 -DCONFIG_BT_NIMBLE_CPP_LOG_LEVEL=4`（IDF 全开 + NimBLE DEBUG），注释里写明了编号陷阱。
+- **验证手段**：`strings *.elf | grep 关键日志串`——查「日志到底编进固件没有」一查一个准。
+
+### #3 arduino-cli --build-property 改了不重编
+
+- `--build-property` 改动**不会**使编译缓存失效，改完重编可能还是旧旗标。`tools/build.sh` 用 `.build_stamp` 文件记录上次的 LOGFLAG，变化时自动 `rm -rf ~/Library/Caches/arduino/sketches/*` 全量重编。手工跑 arduino-cli 的人注意这个坑。
+
+### #4 串口抓取脚本把芯片踢进 DOWNLOAD 模式
+
+- `serial_watch.py` 这类串口脚本 open 端口时会**舞动 DTR/RTS**，正好是 ESP32 进 boot 的组合键——板子卡在 `rst:0x15 boot:0x0 waiting for download`，烧录也失败。
+- **纪律**：烧录前 `pkill -f serial_watch.py`；只开一个抓取实例（多开会互相抢端口）；救砖用 `esptool read_mac` 或按住 BOOT 再插 USB。
+
+### #5 裸板机油传感器「未知通道 2.0」
+
+- **现象**：RaceChrono 里冒出莫名其妙的「未知通道 2.0」。**根因**：裸板 GPIO8/9 悬空（分压/上拉电阻在传感器接线上、板上没有），浮空引脚 ADC 读数随机，自动识别误判「已接入」，垃圾值 ÷10 ≈ 2.0 被「放行全部 PID」推给 App。**解法**：`ENABLE_OIL_SENSOR=0`（现默认），装传感器接好电阻后再开（见第九节）。
+
+### #6 NimBLEUUID 构造歧义
+
+- `NimBLEUUID(0x2901)` 编译报歧义（字面量 int 可匹配多个构造函数），必须写 `NimBLEUUID((uint16_t)0x2901)`。16 位 UUID 全部照此办理。
+
+### #7 蓝牙「改名」的三层真相
+
+1. **广播名**（扫描列表里的 `Jackies BRZ`）：固件 `setName()`，随便改 ✅
+2. **服务/特征值的标题名**（Generic Access / Unknown Service / Unknown characteristic）：来自 **App 内置的蓝牙联盟 UUID 数据库**，自定义 UUID 一律 Unknown，固件端无解 ❌
+3. **0x2901 用户描述符**：蓝牙标准里唯一的特征值命名机制，nRF 里展开特征值、读 0x2901 描述符可见我们写的中文名 ✅（已全部挂上）
+
+### #8 微雪 wiki 页面会清空/改版
+
+ESP32-S3-RS485-CAN 的 wiki 页后来被清成空壳（只剩骨架），英文站同样。**关键引脚表已存档进本 README**（CAN=GPIO15/16、SH1.0 座=GPIO1/2、ASC 线序），别依赖在线 wiki 活着。
+
+### #9 GPS 认知速记
+
+- 室内锁不上卫星是**物理规律**不是故障；测试定位去室外/窗边，天线**有字面朝下**（接收面无字）。
+- LC76G：冷启动 26–35s，热启动 1–2s；板载 MS621FE 备份电池，星历掉电不丢；默认 115200bps、上限 10Hz（固件已设 `$PAIR050,100`）。
+- 掉电不保存配置：`$PAIR066/$PAIR050` 是每次开机由固件重发的，模块换波特率/星座不用手工配。
+
+### #10 热插拔分级
+
+USB 天生热插拔（引脚等长设计+ESD 保护）随便插；**SH1.0/杜邦等裸插头断电插**——插入瞬间引脚不同时接触，VCC 先到 GND 悬空时电流从信号线倒灌，有 latch-up 烧片风险（概率低但真实）；**车上 12V 接线必须断电**（点火关闭），车规瞬态浪涌比 3.3V 板间恶劣一个数量级。
 
 ## 许可
 
