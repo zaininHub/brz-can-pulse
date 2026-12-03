@@ -46,6 +46,16 @@ static constexpr uint16_t kCanFilterCharUuid = 0x0002;
 static constexpr uint16_t kGpsMainCharUuid = 0x0003;
 // GPS 时间特征值 UUID（0x0004）：推送 3 字节的 GPS 日期+小时包。
 static constexpr uint16_t kGpsTimeCharUuid = 0x0004;
+// Monitor 监控配置特征值 UUID（0x0005）：固件用 INDICATE 声明“想订阅 App 侧的哪些数值”，
+// App 用 WRITE 回执。本固件只声明“不监控任何值”（发一条 Remove-all 即可），但特征值必须存在——
+// RaceChrono 建设备勾选 Monitor 能力时会校验它，缺失则连接后 1 秒静默断开（2026-12-03 实测）。
+static constexpr uint16_t kMonitorConfigCharUuid = 0x0005;
+// Monitor 监控数值特征值 UUID（0x0006）：App 把监控到的数值 WRITE 过来（本固件只记录不使用）。
+static constexpr uint16_t kMonitorValuesCharUuid = 0x0006;
+// 【后期计划 2026-12-03】Monitor 当前是"占位实现"（空配置，仅为能力声明完整），
+// 后期会真正启用：订阅 App 侧计算值（圈速/两圈差值 delta/最佳圈等），用于车内小屏
+// 显示圈速。届时只需在 0x0005 的 INDICATE 里声明想要的监控项（协议支持公式）、
+// 在 0x0006 的 WRITE 里收数值——GATT 层与协议层现已就绪，无需再动 BLE 架构。
 
 // “无效连接”哨兵值：BLE 栈分配的真实连接 ID(conn_id) 不会是 0xFFFF，所以拿它表示“当前没有连接”。
 static constexpr uint16_t kInvalidBleConnId = 0xFFFF;

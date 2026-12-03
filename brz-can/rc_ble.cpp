@@ -48,7 +48,12 @@ static void createCanMainCharacteristic(NimBLEService* service);
 static void createCanFilterCharacteristic(NimBLEService* service);
 static void createGpsMainCharacteristic(NimBLEService* service);
 static void createGpsTimeCharacteristic(NimBLEService* service);
+static void createMonitorConfigCharacteristic(NimBLEService* service);
+static void createMonitorValuesCharacteristic(NimBLEService* service);
 static void startRaceChronoAdvertising();
+// 给特征值挂 0x2901 "Characteristic User Description" 描述符（人读的名字）。
+// nRF Connect 等调试 App 会在特征值下方显示这段文字，一眼看出每个特征值管什么。
+static void addUserDescription(NimBLECharacteristic* characteristic, const char* text);
 
 // ---- 全局对象定义（声明见 rc_ble.h，供 rc_ble_tasks.cpp 等共用）----
 PidFilterState g_rcPidFilterState;
@@ -62,8 +67,10 @@ NimBLEServer* g_rcBleServer;
 NimBLECharacteristic* g_rcBleMainChar;
 // GPS 主特征值(0x0003)：推送任务对它 setValue+notify，GPS 数据从这发。
 NimBLECharacteristic* g_rcBleGpsMainChar;
-// GPS 时间特征值(0x0004)：推送任务对它 setValue+notify，日期小时从这发。
+// GPS 时间特征值(0x0004)：推送任务对它 setValue，日期小时从这发（App 按协议轮询读取）。
 NimBLECharacteristic* g_rcBleGpsTimeChar;
+// Monitor 配置特征值(0x0005)：固件向 App indicate “监控配置”（本固件仅声明空配置）。
+NimBLECharacteristic* g_rcBleMonitorConfigChar;
 // 手机连接标志（volatile 原因见 rc_ble.h）：BLE 回调写，推送任务读。
 volatile bool g_rcBleConnected;
 // 当前连接 ID，未连接时为 0xFFFF。
@@ -198,6 +205,66 @@ class DiagCallbacks : public NimBLECharacteristicCallbacks {
 };
 
 /*
+ * 【中文说明】Monitor 特征值(0x0005/0x0006)的回调——最小可用实现。
+ *
+ * RaceChrono 的 Monitor API 用途：固件反向订阅 App 侧的数据（圈速、两车差值、
+ * App 从其他传感器收到的值等）。配置流程：手机订阅 0x0005 的 indicate（CCCD bit1）
+ * 后，固件 indicate 一串配置命令（本固件只发一条 “Remove all”=0x00，即“不监控任何值”，
+ * 属于协议允许的合法空配置）；App 收到后向 0x0005 WRITE 回执；App 侧监控到的数值
+ * 变化则 WRITE 到 0x0006。本固件两条链路都只记录日志、不做业务——但特征值本身必须
+ * 存在且属性正确，否则 App 勾选 Monitor 能力时校验失败、连接 1 秒静默断开。
+ *
+ * 【后期计划 2026-12-03】这只是占位实现；后期会真正启用 Monitor——订阅 App 算出的
+ * 圈速/delta 等值，接到车内小屏显示。BLE 架构已就绪，届时只改配置内容与数值处理。
+ */
+class MonitorCallbacks : public NimBLECharacteristicCallbacks {
+	public:
+	explicit MonitorCallbacks(const char* label) : m_label(label) {}
+
+	// 手机订阅/退订 indicate 时触发。subValue bit1=indicate 开关（bit0 是 notify，本特征用不到）。
+	// 首次订阅 indicate 时发送一条 1 字节配置 [0x00]（命令 0 = Remove all，“清空监控列表”）。
+	void onSubscribe(NimBLECharacteristic* characteristic, NimBLEConnInfo&, uint16_t subValue) override {
+		ESP_LOGI(TAG, "subscribe [%s]: sub=0x%04X", m_label, subValue);
+		if ((subValue & 0x0002) != 0) {
+			// Remove-all 配置载荷：第 0 字节命令类型=0，无附加参数。
+			const uint8_t removeAll[1] = {0x00};
+			characteristic->setValue(removeAll, sizeof(removeAll));
+			// indicate() = 带确认的推送（App 必须回执，协议如此设计保证配置可靠送达）。
+			characteristic->indicate();
+			ESP_LOGI(TAG, "monitor config sent: Remove all");
+		}
+	}
+	// 手机写入：0x0005 是 App 对配置的回执、0x0006 是监控数值——都只打印不处理。
+	void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo&) override {
+		const NimBLEAttValue value = characteristic->getValue();
+		char hex[3 * 8 + 1] = {0};
+		const size_t n = value.length() < 8 ? value.length() : 8;
+		for (size_t i = 0; i < n; i++) {
+			snprintf(hex + 3 * i, 4, "%02X ", value.data()[i]);
+		}
+		ESP_LOGI(TAG, "monitor write [%s]: %u bytes [%s]", m_label, (unsigned)value.length(), hex);
+	}
+	void onRead(NimBLECharacteristic*, NimBLEConnInfo&) override {
+		ESP_LOGI(TAG, "read [%s]", m_label);
+	}
+
+	private:
+	const char* m_label;
+};
+
+/*
+ * 【中文说明】给特征值挂 0x2901 描述符（Characteristic User Description，蓝牙标准定义的
+ * “人读名称”）。nRF Connect 等调试 App 会在每个特征值下方显示这段文字——解决“GATT 表里
+ * 一排 Unknown Characteristic 分不清谁是谁”的问题。描述符不参与 RaceChrono 协议，
+ * 纯调试友好性设施。
+ */
+static void addUserDescription(NimBLECharacteristic* characteristic, const char* text) {
+	// 在该特征值下创建 UUID 0x2901 的描述符并写入名称文字。
+	NimBLEDescriptor* desc = characteristic->createDescriptor(NimBLEUUID((uint16_t)0x2901));
+	desc->setValue(text);
+}
+
+/*
  * 【中文说明】初始化 RaceChrono BLE 服务端（程序启动时被 setup 调用一次）。
  *
  * 步骤：
@@ -240,12 +307,15 @@ void initRaceChronoBle() {
 	// 创建过滤命令队列：容量 kFilterRequestQueueSize(8)，每个元素装一整个 RcFilterRequest 结构（按值拷贝进出）。
 	g_rcPidFilterRequestQueue = xQueueCreate(kFilterRequestQueueSize, sizeof(RcFilterRequest));
 
-	// 创建服务(0x1FF8)和它下面的 4 个特征值(0x0001~0x0004)。
+	// 创建服务(0x1FF8)和它下面的 6 个特征值(0x0001~0x0006)：
+	// CAN 数据 / CAN 过滤 / GPS 数据 / GPS 时间 / Monitor 配置 / Monitor 数值。
 	auto* service = createRaceChronoService();
 	createCanMainCharacteristic(service);
 	createCanFilterCharacteristic(service);
 	createGpsMainCharacteristic(service);
 	createGpsTimeCharacteristic(service);
+	createMonitorConfigCharacteristic(service);
+	createMonitorValuesCharacteristic(service);
 
 	// 启动服务（协议层：正式注册进 GATT 属性表，手机随后可以发现这个服务）。
 	service->start();
@@ -317,6 +387,8 @@ static void createCanMainCharacteristic(NimBLEService* service) {
 		NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
 	// 诊断探针：看手机有没有来订阅/读这个特征值（不参与业务）。
 	g_rcBleMainChar->setCallbacks(new DiagCallbacks("0x0001"));
+	// 挂人读名称描述符：nRF Connect 里显示“CAN 数据”，调试时一眼可辨。
+	addUserDescription(g_rcBleMainChar, "RaceChrono CAN data (notify)");
 
 	// 4 字节全 0 占位初始值：保证真正发数前特征值内容确定（真实载荷是 13 字节，见 rc_ble_helper.cpp）。
 	uint8_t initValue[4] = {0, 0, 0, 0};
@@ -337,6 +409,8 @@ static void createCanFilterCharacteristic(NimBLEService* service) {
 		NIMBLE_PROPERTY::WRITE);
 	// 注册写入回调：手机一写，FilterCallbacks::onWrite 就被触发（解析并入队）。
 	filterChar->setCallbacks(new FilterCallbacks("0x0002"));
+	// 挂人读名称描述符：nRF Connect 里显示“CAN 过滤”。
+	addUserDescription(filterChar, "RaceChrono CAN filter (write)");
 }
 
 /*
@@ -357,6 +431,8 @@ static void createGpsMainCharacteristic(NimBLEService* service) {
 		NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
 	// 诊断探针：看手机有没有来订阅/读这个特征值（不参与业务）。
 	g_rcBleGpsMainChar->setCallbacks(new DiagCallbacks("0x0003"));
+	// 挂人读名称描述符：nRF Connect 里显示“GPS 数据”。
+	addUserDescription(g_rcBleGpsMainChar, "RaceChrono GPS data (notify)");
 
 	// 20 字节占位初始值：每个字段都填协议定义的“无效”哨兵值——
 	// 字节3 卫星数=0x3F；字节4..11 经纬度=0x7FFFFFFF；字节12..17 海拔/速度/航向=0xFFFF；
@@ -391,10 +467,48 @@ static void createGpsTimeCharacteristic(NimBLEService* service) {
 		NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
 	// 诊断探针：看手机有没有来订阅/读这个特征值（不参与业务）。
 	g_rcBleGpsTimeChar->setCallbacks(new DiagCallbacks("0x0004"));
+	// 挂人读名称描述符：nRF Connect 里显示“GPS 时间”。
+	addUserDescription(g_rcBleGpsTimeChar, "RaceChrono GPS time (read/notify)");
 
 	// 3 字节全 0 占位初始值（真实载荷布局见 rc_ble_helper.cpp 的 buildRcGpsTimePayload）。
 	uint8_t initValue[3] = {0x00, 0x00, 0x00};
 	g_rcBleGpsTimeChar->setValue(initValue, sizeof(initValue));
+}
+
+/*
+ * 【中文说明】创建 Monitor 监控配置特征值（UUID 0x0005）。
+ *
+ * 协议属性 = INDICATE | WRITE：固件用它向 App 推配置（indicate，带 App 回执确认），
+ * App 用它回执（write）。本固件只发一条“Remove all”空配置（详见 MonitorCallbacks 注释），
+ * 但特征值必须存在——App 勾选 Monitor 能力时会校验它，缺失即 1 秒静默断开。
+ */
+static void createMonitorConfigCharacteristic(NimBLEService* service) {
+	// UUID 0x0005，属性位 = 可指示(INDICATE，带确认的推送) | 可写(WRITE，App 回执通道)。
+	g_rcBleMonitorConfigChar = service->createCharacteristic(
+		NimBLEUUID(kMonitorConfigCharUuid),
+		NIMBLE_PROPERTY::INDICATE | NIMBLE_PROPERTY::WRITE);
+	// 注册 Monitor 回调：订阅 indicate 时发空配置，收到 App 回执时记录。
+	g_rcBleMonitorConfigChar->setCallbacks(new MonitorCallbacks("0x0005"));
+	// 挂人读名称描述符：nRF Connect 里显示“监控配置”。
+	addUserDescription(g_rcBleMonitorConfigChar, "RaceChrono monitor config (indicate/write)");
+}
+
+/*
+ * 【中文说明】创建 Monitor 监控数值特征值（UUID 0x0006）。
+ *
+ * 协议属性 = WRITE_WITHOUT_RESPONSE（无回执写）：App 把监控到的数值批量写进来
+ * （每条最多 4 个值）。本固件只记录日志，不参与业务——保留通道是为了能力声明完整，
+ * 让 App 勾选 Monitor 时校验通过。
+ */
+static void createMonitorValuesCharacteristic(NimBLEService* service) {
+	// UUID 0x0006，属性位 = 无回执写（WRITE_WITHOUT_RESPONSE，协议规定如此）。
+	auto* monitorValuesChar = service->createCharacteristic(
+		NimBLEUUID(kMonitorValuesCharUuid),
+		NIMBLE_PROPERTY::WRITE_NR);
+	// 注册 Monitor 回调：App 写监控数值时记录（不处理）。
+	monitorValuesChar->setCallbacks(new MonitorCallbacks("0x0006"));
+	// 挂人读名称描述符：nRF Connect 里显示“监控数值”。
+	addUserDescription(monitorValuesChar, "RaceChrono monitor values (write)");
 }
 
 /*

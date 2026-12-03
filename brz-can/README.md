@@ -279,6 +279,9 @@ RaceChrono → 设置 → 其他设备 → `BRZ CAN Pulse`（RaceChrono DIY / Bl
 | 6 | GPS 硬件连接 | ASL 扩展板跳线 | SH1.0 板对板直插，零焊接 |
 | 7 | 工具链 | PlatformIO | **Arduino IDE**（本机已装） |
 | 8 | 删除 | MCP2515 CAN2 转发、机油压力/温度传感器任务 | 本板无 CAN2，未移植转发；**机油传感器保留为可选模块** `oil_sensor.*`（默认开启 + **自动识别是否接入**，见第九节；GPS 同样自动识别） |
+| 9 | BLE 库 | esp32 core 内置 BLE | **NimBLE-Arduino 2.x**（内置库在安卓 RaceChrono 下连接即被断开） |
+| 10 | Monitor 特征值 | 仅有 0x0001~0x0004 | **补齐 0x0005/0x0006**：RaceChrono 建设备勾选 Monitor 能力时校验特征值，缺失即连接 1 秒静默断开（2026-12-03 实测确诊）；当前为占位实现（空配置），**后期计划**：订阅 App 算出的圈速/delta 接车内小屏显示 |
+| 11 | 调试可读性 | 特征值无名称 | 全部 6 个特征值挂 **0x2901 用户描述符**，nRF Connect 里直接显示各自职责 |
 
 ## 十一、和 AI 协作的分工
 
