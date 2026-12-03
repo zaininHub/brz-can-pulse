@@ -155,6 +155,12 @@ void gpsPollModulePresence() {
 bool gpsModuleConnected() { return s_moduleConnected; }
 
 bool initGps() {
+	// RX 脚内部上拉：UART 空闲电平是高，LC76G 的 TX 空闲也是高——一致。
+	// 模块没插时该脚悬空，悬空线会抖动、被 UART 误判出假起始位、收到噪声字节，
+	// "模块接入检测"就会把噪声当成模块误报"已接入"；上拉把悬空稳在高电平，
+	// 一个字节都收不到 → 10 秒后正确判定"未接入"。插上模块后上拉被模块 TX
+	// 压制（输出阻抗远小于 45k），通信不受影响。
+	pinMode(GPS_RX_PIN, INPUT_PULLUP);
 	g_gpsSerial.begin(GPS_BAUD_RATE, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
 	// 按波特率 115200、8N1 帧格式打开串口；参数依次：波特率、格式、RX 脚、TX 脚。
 	delay(100);

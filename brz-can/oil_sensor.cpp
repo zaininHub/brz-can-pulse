@@ -45,6 +45,7 @@
 #include <freertos/task.h>
 #include <math.h>
 #include <esp_log.h>
+#include <driver/gpio.h>
 
 #include "can_frame_cache.h"
 
@@ -168,6 +169,21 @@ static void sampleOilSensorTask(void* pvParameters) {
 	// 0-3.3V 满幅（两个引脚都要设，否则电压被"削顶"、读数不准）。
 	analogSetPinAttenuation(OIL_PRESSURE_PIN, ADC_11db);
 	analogSetPinAttenuation(OIL_TEMPERATURE_PIN, ADC_11db);
+	// 两脚内部下拉：传感器整套未装（连外围电阻网络都没焊）时引脚悬空，悬空 ADC
+	// 读数飘在中间 → 状态机会误判"已接入"、往 RaceChrono 送随机垃圾通道；下拉把
+	// 悬空稳到 0V → adc=0 → 哨兵 → 正确判"未接入"。装了传感器后信号源阻抗
+	// （压力传感器缓冲输出 ≪ 45k；NTC 拓扑里 6.8k 上拉压制 45k 下拉，电压偏移
+	// 约 4%，台架标定时一并核对）远大于下拉影响，读数基本不受影响。
+	// 【注意顺序】必须放在 analogSetPinAttenuation 之后：它内部会重配引脚模式、
+	// 清掉 pinMode() 设的上下拉（实测验证过）。这里用 IDF 原生 gpio API 直接写
+	// 使能寄存器，不再被 Arduino 层的引脚重配覆盖。
+	// 【已知限制（裸板实测 2026-12-03）】S3 的 ADC 引脚在模拟功能下内部下拉极弱，
+	// 只能把悬空引脚压到约 0.4V（adc≈500）而不是 0——恰与压力传感器 0 bar 信号
+	// 下限（0.32V）重叠，所以裸板（传感器整套未焊）仍会误判"已接入"。悬空态与
+	// 真实 0 压力信号物理上不可区分，彻底解决需要硬件到货后加"读数稳定度"判据
+	// 再标定；下拉的收益是裸板读数稳定在低幅区，不会随机飘出 2.5V+ 假高压。
+	gpio_pulldown_en((gpio_num_t)OIL_PRESSURE_PIN);
+	gpio_pulldown_en((gpio_num_t)OIL_TEMPERATURE_PIN);
 
 	while (true) {
 		// 40Hz 采样循环：把两路传感器各读一次，喂给接入识别状态机，写进

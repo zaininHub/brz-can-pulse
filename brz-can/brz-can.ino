@@ -34,7 +34,29 @@
 
 // 上电后只执行一次：先初始化三个硬件接口，再把各个后台任务跑起来。
 // 注意顺序——必须先有"仓库"（初始化），后启动"搬运工"（任务）。
+// ---- 日志路由（重要）----
+// 固件里的 ESP_LOGx 在 arduino-esp32 里默认被 ets_printf 打到物理 UART0 引脚
+// （板上没有接任何东西，日志会"消失"）。这里把 IDF 日志系统重定向到 USB CDC，
+// 这样串口监视器（USB 线）就能看到所有日志。编译时需配合 -DUSE_ESP_IDF_LOG
+// （tools/build.sh 已带上），让 ESP_LOGx 走 IDF 原生日志（可用 esp_log_set_vprintf
+// 重定向，且不受 CORE_DEBUG_LEVEL 影响）。
+#if ARDUINO_USB_CDC_ON_BOOT
+#include <esp_log.h>
+#include <stdarg.h>
+static int cdc_log_vprintf(const char* fmt, va_list ap) {
+	char buf[256];
+	int n = vsnprintf(buf, sizeof(buf), fmt, ap);
+	if (n > 0) Serial.write((const uint8_t*)buf, n > (int)sizeof(buf) ? (int)sizeof(buf) : n);
+	return n;
+}
+#endif
+
 void setup() {
+#if ARDUINO_USB_CDC_ON_BOOT
+	Serial.begin(115200);            // USB CDC：串口监视器看日志（115200）
+	esp_log_set_vprintf(cdc_log_vprintf);  // 日志 → USB CDC（上面函数）
+	esp_log_level_set("*", ESP_LOG_INFO);  // 打 INFO 及以上级别
+#endif
 	initCanBus();         // 1. 启动 CAN 控制器（只收不发，绝不会干扰车辆总线，安全）
 	initGps();            // 2. 配置 GPS 模块（五星座同收、每秒 10 次；模块没接则自动按仅 CAN 模式运行）
 	initRaceChronoBle();  // 3. 启动蓝牙广播，设备名 "BRZ CAN Pulse"，等手机来连
@@ -50,4 +72,18 @@ void setup() {
 }
 
 // 空转：所有工作都在后台任务里，这里无事可做（保留空函数是 Arduino 固件惯例）。
-void loop() { /* DO NOTHING */ }
+void loop() {
+// 心跳日志：每秒一条，直接走 Serial（USB CDC）。
+// 作用①调试期证明固件活着；作用②区分"串口通道问题"和"日志路由问题"——
+// 心跳出得来而 ESP_LOG 出不来，就说明 esp_log 重定向没生效（反之亦然）。
+// 车上长期用可以删掉或把间隔调大。
+#if ARDUINO_USB_CDC_ON_BOOT
+	static uint32_t s_lastBeatMs = 0;
+	uint32_t now = millis();
+	if (now - s_lastBeatMs >= 1000) {
+		s_lastBeatMs = now;
+		Serial.printf("[alive] uptime=%lus\n", (unsigned long)(now / 1000));
+		ESP_LOGI("alive", "esplog uptime=%lus", (unsigned long)(now / 1000)); // 对照组：验证 esp_log 重定向链
+	}
+#endif
+}
