@@ -10,7 +10,7 @@
 | 项 | 版本 | 说明 |
 |---|---|---|
 | esp32 板包 | **3.0.x**（wiki 要求 3.0.2–3.1.1 区间） | 板型 `ESP32S3 Dev Module`，Flash 16MB，PSRAM `OPI PSRAM` |
-| lvgl | **8.3.10**（勿用 9.x） | wiki 提供离线包；国内加速装板包见仓库根 `skills/arduino-esp32-cn-mirror.md` |
+| lvgl | **8.3.10**（勿用 9.x） | wiki 提供离线包；国内加速装板包直接用仓库内脚本 `tools/esp32-3.3.12-offline.sh`（CN 镜像，Apple Silicon 实测可用） |
 
 ### 2. 拷贝官方驱动文件（12 个，不入仓库）
 
