@@ -205,12 +205,12 @@ Core 0                                    Core 1
 <tr><td>rc_ble.cpp / rc_ble_tasks.cpp / rc_ble_helper.cpp / rc_ble_tasks.h / rc_ble_helper.h</td><td><b>复用</b></td><td>RaceChrono BLE GATT 服务、过滤协议、payload 编码，全部未动</td></tr>
 <tr><td>can_tasks.* / can_frame_cache.*</td><td><b>复用</b></td><td>收帧任务与 128 槽最新值缓存，全部未动</td></tr>
 <tr><td>gps_cache.* / gps_helper.* / gps_tasks.*</td><td><b>复用</b></td><td>GPS 缓存与 RaceChrono GPS 编码，全部未动</td></tr>
-<tr><td>sensor_tasks.* / sensor_readings.* / lib/sensor_math / test/</td><td><s>删除</s> → <b>找回</b></td><td>ASL 板专用（GPIO35/36 机油压力温度 ADC、MCP2515 转发），首版移植时删除；后以可选模块 <code>oil_sensor.h/.cpp</code> 找回。<b>注意引脚不是 35/36</b>：本板 GPIO33–37 被 OPI PSRAM 占用，复刻版改用 <b>GPIO8/9</b>（见 README §9.2/§5.2）。<code>ENABLE_OIL_SENSOR</code> <b>默认 0（关闭）</b>——裸板引脚悬空会误判「已接入」并注入垃圾 0x7E0 帧（2026-12-03 实测，README 踩坑 #5）；装好分压/上拉电阻后再改 1。标定参数原样保留，改为注入本地帧缓存，README 第九节；运行时<b>自动识别是否接入</b>：两路都未接则不发 0x7E0，接上 ≈125ms 上线、拔掉 5s 下线）</td></tr>
+<tr><td>sensor_tasks.* / sensor_readings.* / lib/sensor_math / test/</td><td><s>删除</s> → <b>找回</b></td><td>ASL 板专用（GPIO35/36 机油压力温度 ADC、MCP2515 转发），首版移植时删除；后以可选模块 <code>oil_sensor.h/.cpp</code> 找回。<b>注意引脚不是 35/36</b>：本板 GPIO33–37 被 OPI PSRAM 占用，复刻版改用 <b>GPIO8/9</b>（见 README §九 与 §2.5 引脚占用总表）。<code>ENABLE_OIL_SENSOR</code> <b>默认 0（关闭）</b>——裸板引脚悬空会误判「已接入」并注入垃圾 0x7E0 帧（2026-12-03 实测，README 踩坑 #5）；装好分压/上拉电阻后再改 1。标定参数原样保留，改为注入本地帧缓存，README 第九节；运行时<b>自动识别是否接入</b>：两路都未接则不发 0x7E0，接上 ≈125ms 上线、拔掉 5s 下线）</td></tr>
 <tr><td>platformio.ini</td><td><s>删除</s></td><td>改用 Arduino IDE 草图结构（brz-can/brz-can.ino）</td></tr>
 <tr><td>docs/ZD8.rcz</td><td><b>复用</b></td><td>作者从 ZD8 实车导出的 RaceChrono PID 配置，直接导入</td></tr>
 </table>
 <div class="panel info"><b>为什么 CAN 保持 LISTEN_ONLY</b>：旧方案为"转发 CAN2"曾把模式改成 NORMAL。NORMAL 模式节点会应答（ACK）总线报文、会发错误帧——固件一死机就可能往车上扔错误帧。新板没有 CAN2、固件纯监听，LISTEN_ONLY 让节点从电气上<b>不可能</b>影响车辆总线，这是安全上限最高的选择。</div>
-<div class="panel info"><b>机油数据怎么来（2026-12 查证）</b>：26 BRZ（FA24）原厂只有机油压力<b>开关</b>（25240KA041，低压报警灯用），CAN 上没有连续压力值；机油<b>温度</b>是 CAN 原生信号——0x345 (837) @10Hz，字节 D-40 即 ℃，ZD8.rcz 已配好，导入即可用。<b>压力曲线</b>需外接传感器：固件已备可选模块 <code>oil_sensor.h/.cpp</code>（PST-F1 标定，40Hz 采样 → 虚拟 CAN 帧 0x7E0 → BLE，不发车辆总线；<b>自动识别是否接入</b>，没接不影响任何功能），接线见 README 第九节。车辆信息<b>可读性清单</b>（现在就能读的 20 项 + 读不到的四类：未解码帧 / DCM 口独占帧 / OBD 请求式 / 原厂未装，含逐帧频率与解锁路线）见 README 第八节。</div>
+<div class="panel info"><b>机油数据怎么来（2026-12 查证）</b>：26 BRZ（FA24）原厂只有机油压力<b>开关</b>（25240KA041，低压报警灯用），CAN 上没有连续压力值；机油<b>温度</b>是 CAN 原生信号——0x345 (837) @10Hz，字节 <b>E-40</b>（水温是 D-40，别看反；固件 <code>decodeOilTempC(d[4])</code>）即 ℃，ZD8.rcz 已配好，导入即可用。<b>压力曲线</b>需外接传感器：固件已备可选模块 <code>oil_sensor.h/.cpp</code>（PST-F1 标定，40Hz 采样 → 虚拟 CAN 帧 0x7E0 → BLE，不发车辆总线；<b>自动识别是否接入</b>，没接不影响任何功能），接线见 README 第九节。车辆信息<b>可读性清单</b>（现在就能读的 20 项 + 读不到的四类：未解码帧 / DCM 口独占帧 / OBD 请求式 / 原厂未装，含逐帧频率与解锁路线）见 README 第八节。</div>
 
 <!-- ============ 5 ============ -->
 <h2 id="s5">5 · 开发环境（Arduino IDE）</h2>
@@ -352,7 +352,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <!-- ============ 12 ============ -->
 <h2 id="s12">12 · 风险与注意事项</h2>
 <div class="panel bad"><b>电气红线</b>：USB 与 12V 端子禁止同时供电；接 12V 前必测极性；12V 只接 Pin11（ACC），<b>绝不接常电</b>（会耗干电瓶）。</div>
-<div class="panel warn"><b>主板没有 5V 输出</b>：对外只有 <code>V+/V−/H/L</code> 端子与 USB-C。屏板（display 子项目）的 5V 必须从 <b>12V 节点（Pin11 → V+）</b>并接一只独立 DC-DC（9–36V→5V/3A）就地产生，再走 4 芯线进屏板；四条线两端定义见 README §5.2 与本方案 <a href="../display/brz-can-display-solution.html">display §5</a>。</div>
+<div class="panel warn"><b>主板没有 5V 输出</b>：对外只有 <code>V+/V−/H/L</code> 端子与 USB-C。屏板（display 子项目）的 5V 必须从 <b>12V 节点（Pin11 → V+）</b>并接一只独立 DC-DC（9–36V→5V/3A）就地产生，再走 4 芯线进屏板；四条线两端定义见 README §2.5 与本方案 <a href="../display/brz-can-display-solution.html">display §5</a>。</div>
 <div class="panel warn"><b>总线安全</b>：固件为 LISTEN_ONLY + 隔离收发器双保险，理论上无法干扰总线。但请勿自行改回 NORMAL 模式、勿刷入其他固件后在车上长期通电测试。</div>
 <div class="panel warn"><b>法规与保修</b>：ASC 接口对插属可逆改装；拔掉 ASC 模块只影响声浪模拟。记录赛道数据请遵守场地规则；公开分享数据注意隐私（轨迹会暴露住宅/常去地点）。</div>
 <div class="panel info"><b>开源合规</b>：固件衍生自 GPL-3.0 项目 can-pulse，本仓库同以 GPL-3.0 公开发布，保留原作者署名。</div>
@@ -365,7 +365,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <tr><td>M2</td><td>GitHub 公开仓库（zaininHub/brz-diy）+ 文档上线</td><td><b class="ok">✅ 完成</b>（main 已持续推送，最新 commit 见仓库）</td></tr>
 <tr><td>M3</td><td>上车实测：CAN PID 全通道验证、RaceChrono 圈速计时闭环</td><td>⏳ 卡在手工件：GPS 4 根公对公杜邦线 + ASC T 桥压接（零件已到货）</td></tr>
 <tr><td>M4（可选）</td><td>WiFi 赛道实时直播（ESP-NOW/UDP 转发）、多车对比、外壳 3D 打印</td><td>想法池</td></tr>
-<tr><td>M5</td><td>车内可视化/报警头（微雪 1.46B，UART 有线分板）——独立子项目 <a href="../display/brz-can-display-solution.html">display/ 方案书 v1.2 已定案</a>，车内走线一并迁入</td><td>方案定案，待硬件</td></tr>
+<tr><td>M5</td><td>车内可视化/报警头（微雪 1.46B，UART 有线分板）——独立子项目 <a href="../display/brz-can-display-solution.html">display/ 方案书 v1.3 已定案</a>，车内走线一并迁入</td><td>方案定案，待硬件</td></tr>
 </table>
 
 <!-- ============ 14 ============ -->

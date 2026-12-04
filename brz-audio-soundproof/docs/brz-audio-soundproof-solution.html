@@ -68,7 +68,7 @@
 <blockquote>
 <p>版本 v1.3 · 2026-12-02 调研定稿（同日四轮修订：①乐趣优先不换胎 ②重量放宽为"克制即可" ③补充个人 DIY 施工口径 ④双门 2+2 后座常翻折特化 + 各批次成熟先例标注）· 状态：方案阶段（含实车待核验项）
 适用车型：2026 款 Subaru BRZ（ZD8，中国版，按 <strong>6 喇叭</strong>配置编写——以实车核验为准）
-与 <code>brz-can/</code>、<code>brz-auto-fold/</code> 完全独立，不共用电控/线束。</p>
+与 <code>brz-can/</code>、<code>brz-auto-fold/</code> <b>不共享电路/线束/CAN</b>，但<b>施工窗口重叠</b>：四门隔音拆门板，<code>brz-auto-fold</code> 也在门内走线取电，<code>brz-can/display</code> 屏线走 A 柱/门框胶条——一次拆装把三件事排进同一个窗口（见 MD 源 §9）。</p>
 </blockquote>
 <hr>
 <h2 id="s1">0. TL;DR</h2>

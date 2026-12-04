@@ -8,6 +8,8 @@
 - 完整方案书（硬件/软件全流程 + 改动对照）：[docs/brz-can-solution.html](docs/brz-can-solution.html)
 - 车内可视化 / 报警头子项目（微雪 1.46B 圆屏，UART 有线分板）：[display/](display/) · [方案书](display/brz-can-display-solution.html)
 - 新项目方案书（锁车自动收后视镜 + 自动升窗，独立 ESP32-C3 小板）：[../brz-auto-fold/docs/brz-auto-fold-solution.md](../brz-auto-fold/docs/brz-auto-fold-solution.md)
+- 整车改装总方案（轮胎/刹车/避震/年检合规，S5 用本项目的 CAN+GPS 做数据采集）：[../brz-tune/docs/brz-tune-solution.md](../brz-tune/docs/brz-tune-solution.md)
+- ECU 原厂功能（rev hang / 降挡补油 / 油门响应；CAN 只听架构与本项目同源）：[../brz-ecu/docs/brz-ecu-features-solution.md](../brz-ecu/docs/brz-ecu-features-solution.md)
 - RaceChrono PID 配置文件（ZD8 导出，原作提供）：[docs/ZD8.rcz](docs/ZD8.rcz)
 
 **当前进度（2026-12-04）**：
@@ -304,6 +306,26 @@ ASC 口上能拿到绝大部分赛道数据，但**出厂就缺两帧**（社区
 
 > 参考：[ft86 社区 CAN 文档 · gen2](https://github.com/timurrrr/ft86/blob/main/can_bus/gen2.md)（DCM/ASC 两种接法的原始说明与实拍图）。
 
+### 2.5 主板引脚占用总表（跨子项目共用，改接线/改代码前先看这张表）
+
+> 官方 wiki 已清空，下表是本仓实测 + 原理图核对后的唯一口径。新增外设先登记到这里，再动代码。
+
+| GPIO | 用途 | 依据 / 状态 |
+|---|---|---|
+| 15 / 16 | CAN TX / RX（LISTEN_ONLY，只收不发） | `can_bus.h` |
+| 1 / 2 | GPS UART RX / TX（SH1.0-4P 座，丝印 GND/3V3/GPIO2/GPIO1） | `gps_task.*` |
+| 8 / 9 | 机油压力 / 温度 ADC（可选模块，**默认关闭**） | `oil_sensor.h` |
+| 11 / 12 / 13 | 报警音 I2S BCLK / LRC / DOUT（MAX98357） | `alarm_config.h` |
+| 17 / 18 | **屏板 UART 候选（待实车/原理图复核）** | 本板带 RS485 收发器，wiki 已清空、无法在线确认 17/18 是否被板上 RS485 占用；装前用万用表量通断、对照排针丝印 |
+| 19 / 20 | 原生 USB D−/D+（CDC 日志） | 板载 |
+| 33–37 | ⛔ OPI PSRAM 占用，不可用 | 板载 |
+| 26–32 | ⛔ SPI Flash 占用 | 板载 |
+| 43 / 44 | UART0 调试串口（**不是 USB**；USB 是 19/20） | 板载默认日志口 |
+| 0 / 3 / 45 / 46 | ⛔ strapping 脚，上电电平影响启动模式 | 板载 |
+
+- 17/18 若确认被 RS485 占用：屏板 UART 退 **GPIO4/5**（排针裸露、板上无负载）或 **GPIO38/39**；TX/RX 交叉接、必须共地。
+- 4 芯线两端定义（主板位 → 屏安装位）：`5V`（DC-DC 分支输出）、`GND`、`TX`（主板发 / 屏板收）、`RX`（屏板发 / 主板收）。
+
 ## 三、软件准备（Arduino IDE）
 
 1. 打开已装的 **Arduino IDE 2.x**。
@@ -423,26 +445,6 @@ LC76G 板载 **IPEX MHF I（1 代）座**（原理图标号 GPS1，R7=0Ω 已焊
 
 > ⚠️ ESP32 主板上也有一个 IPEX 座，那个是 **WiFi/蓝牙天线**，跟 GPS 无关，别碰。主板 BLE 已用板载贴片天线跑通（RaceChrono 连接正常），不需要外接。
 
-### 5.2 主板引脚占用总表（跨子项目共用，改接线/改代码前先看这张表）
-
-> 官方 wiki 已清空，下表是本仓实测 + 原理图核对后的唯一口径。新增外设先登记到这里，再动代码。
-
-| GPIO | 用途 | 依据 / 状态 |
-|---|---|---|
-| 15 / 16 | CAN TX / RX（LISTEN_ONLY，只收不发） | `can_bus.h` |
-| 1 / 2 | GPS UART RX / TX（SH1.0-4P 座，丝印 GND/3V3/GPIO2/GPIO1） | `gps_task.*` |
-| 8 / 9 | 机油压力 / 温度 ADC（可选模块，**默认关闭**） | `oil_sensor.h` |
-| 11 / 12 / 13 | 报警音 I2S BCLK / LRC / DOUT（MAX98357） | `alarm_config.h` |
-| 17 / 18 | **屏板 UART 候选（待实车/原理图复核）** | 本板带 RS485 收发器，wiki 已清空、无法在线确认 17/18 是否被板上 RS485 占用；装前用万用表量通断、对照排针丝印 |
-| 19 / 20 | 原生 USB D−/D+（CDC 日志） | 板载 |
-| 33–37 | ⛔ OPI PSRAM 占用，不可用 | 板载 |
-| 26–32 | ⛔ SPI Flash 占用 | 板载 |
-| 43 / 44 | UART0 调试串口（**不是 USB**；USB 是 19/20） | 板载默认日志口 |
-| 0 / 3 / 45 / 46 | ⛔ strapping 脚，上电电平影响启动模式 | 板载 |
-
-- 17/18 若确认被 RS485 占用：屏板 UART 退 **GPIO4/5**（排针裸露、板上无负载）或 **GPIO38/39**；TX/RX 交叉接、必须共地。
-- 4 芯线两端定义（主板位 → 屏安装位）：`5V`（DC-DC 分支输出）、`GND`、`TX`（主板发 / 屏板收）、`RX`（屏板发 / 主板收）。
-
 ## 六、上车
 
 1. ASC 延长线对插 ASC 接头（方向盘下方，OBD 左侧；四根线在第三节已接好端子侧）。
@@ -496,8 +498,8 @@ LC76G 板载 **IPEX MHF I（1 代）座**（原理图标号 GPS1，R7=0Ω 已焊
 | 0x228 (552) | 33 Hz | 倒挡 | `(C & 0x01)` | 手动加 | |
 | 0x241 (577) | 20 Hz | 挡位（1-6，0=空挡） | `bitsToUIntLe(raw,35,3)` | ✅ | 手动挡有效 |
 | 0x241 (577) | 20 Hz | 离合踏板位置 % | `(F & 0x80)/1.28` | 手动加 | |
-| **0x345 (837)** | 10 Hz | **机油温度 ℃** | `D-40` | ✅ | **CAN 原生就有，无需外接传感器** |
-| **0x345 (837)** | 10 Hz | 水温 ℃ | `E-40` | ✅ | |
+| **0x345 (837)** | 10 Hz | 水温 ℃ | `D-40` | ✅ | 固件 `decodeWaterTempC(d[3])` |
+| **0x345 (837)** | 10 Hz | **机油温度 ℃** | `E-40` | ✅ | **CAN 原生就有，无需外接传感器**；固件 `decodeOilTempC(d[4])`（与 `0x7E0` 外接油温是两条独立通道） |
 | 0x390 (912) | 10 Hz | 气温 ℃ | `E/2-40` | ✅ | |
 | 0x393 (915) | 10 Hz | 油量 % | `100-(bitsToUIntLe(raw,32,10)/10.23)` | 手动加 | 数值有抖动 |
 | 0x6E2 (1762) | 1 Hz | 四轮胎压 kPa | `lowPass(D>>1,126)*10/2`（FL=D, FR=E, RL=F, RR=G） | 手动加 | **中国版即此公式**；美规再 ×6.8948 |
@@ -623,7 +625,7 @@ RaceChrono → 设置 → 其他设备 → `Jackies BRZ`（RaceChrono DIY / Blue
 | Oil temp (external) | 2016 (0x7E0) | `bytesToIntLe(raw,2,16)*0.1` | ℃ |
 
 - 某一路接入后中途断线/信号越界时，该路上报 **3276.7**（哨兵值），RaceChrono 图上会一眼看出异常，而不是一条假的 0 值线；两路都没接则整帧 0x7E0 停发，通道显示「无数据」。
-- 机油**温度**（CAN 原生，0x345 `D-40`）不需要装任何东西，现在就能用；这个外接温度通道仅供想要更高采样率/精度时选用。
+- 机油**温度**（CAN 原生，0x345 `E-40`；水温才是 `D-40`）不需要装任何东西，现在就能用；这个外接温度通道仅供想要更高采样率/精度时选用。
 
 ## 十、与上游 can-pulse 的差异
 

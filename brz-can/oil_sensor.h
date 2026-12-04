@@ -8,9 +8,9 @@
  * 本文件用到的概念：
  * - 编译开关/条件编译：#define ENABLE_OIL_SENSOR 0/1 配合 #if ENABLE_OIL_SENSOR ...
  *   #endif，让整块代码在关闭时完全不参与编译（不占 Flash/RAM，也不需要传感器硬件）。
- *   外层的 #ifndef/#define/#endif 三连是标准写法：允许编译命令用 -DENABLE_OIL_SENSOR=0
- *   覆盖这里的默认值 1。默认【开启】，配合运行时自动识别（见下）：没接传感器照样
- *   正常运行，接上即自动上线——所以日常使用不需要碰这个开关。
+ *   外层的 #ifndef/#define/#endif 三连是标准写法：允许编译命令用 -DENABLE_OIL_SENSOR=1
+ *   覆盖这里的默认值 0。默认【关闭】= 裸板调试期的安全值（浮空引脚会被自动识别误判成
+ *   已接入、合成 0x7E0 假帧），接好传感器/分压电阻后改回 1 才启用运行时自动识别。
  * - #pragma once：头文件防重复包含（同 rc_ble_tasks.h）。
  * - GPIO：General Purpose Input/Output，芯片的通用引脚；这里把两个排针引脚配成
  *   模拟输入，接传感器的信号线。

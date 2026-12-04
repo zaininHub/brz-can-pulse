@@ -42,11 +42,12 @@
 #define ALARM_WATER_TEMP_CLEAR_C  102  // 解除回滞：降到此值以下才退出 WARN
 #define ALARM_WATER_TEMP_CRIT_CLEAR_C 110 // CRIT 退到 WARN 的门槛（只能降级到 WARN，见 alarm_engine.h）
 
-// 机油温度：赛道 120℃ 常见，130℃ 该留意，140℃ 必须收油。
-#define ALARM_OIL_TEMP_WARN_C   130
-#define ALARM_OIL_TEMP_CRIT_C   140
-#define ALARM_OIL_TEMP_CLEAR_C  126
-#define ALARM_OIL_TEMP_CRIT_CLEAR_C 134
+// 机油温度：brz-tune 的驾驶纪律红线是「>120℃ 必须收油」（油变稀 → 油压掉）。
+// 屏上 Warn=120℃（黄屏，对应红线）/ Crit=130℃（红屏，极限区警报）；140℃ 以上属极端区，只出现在注释里。
+#define ALARM_OIL_TEMP_WARN_C   120
+#define ALARM_OIL_TEMP_CRIT_C   130
+#define ALARM_OIL_TEMP_CLEAR_C  116
+#define ALARM_OIL_TEMP_CRIT_CLEAR_C 124
 
 // CAN 链路年龄（最新一帧 0x40 距现在多久）：正常 10ms 量级。
 #define ALARM_CAN_AGE_WARN_MS 500

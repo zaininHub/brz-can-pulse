@@ -10,9 +10,12 @@
 //     and flip off again only after a sustained sentinel reading.
 //
 // Build & run (from repo root):
-//   clang++ -std=c++17 -Wall -I brz-can \
+//   clang++ -std=c++17 -Wall -I brz-can -DENABLE_OIL_SENSOR=1 \
 //     brz-can/test/host_test/test_presence_detect.cpp \
 //     -o /tmp/test_presence_detect && /tmp/test_presence_detect
+//
+// 注意：必须加 -DENABLE_OIL_SENSOR=1 —— 头文件默认关闭（裸板调试期防浮空误判），
+// 关闭时 OilChannelPresence 整块不参与编译。
 //
 // Expected output: "ALL N TESTS PASSED", exit code 0.
 

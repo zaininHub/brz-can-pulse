@@ -115,6 +115,11 @@
       <p>走街为主 + 年度赛道改装总方案（升级顺序 / 年检合规对照 / 赛道日手册 / 预算三档）</p>
       <span class="go">方案与进度 →</span>
     </a>
+    <a class="card" href="#/ecu">
+      <h2>brz-ecu <span class="badge info">方案 v1.0 · 待用 ELM327 标定</span></h2>
+      <p>只开原厂功能不刷动力：关 rev hang / 降挡补油 / 油门响应（EcuTek 体系 vs 自研 APPS 中间人，可逆优先）</p>
+      <span class="go">方案与进度 →</span>
+    </a>
     <a class="card" href="#/tools">
       <h2>tools <span class="badge">共享工具</span></h2>
       <p>跨项目共用脚本（ESP32 板包离线安装等）</p>
@@ -134,8 +139,8 @@
     <ul>
       <li><b>硬件</b>：微雪 ESP32-S3-RS485-CAN（¥119）+ LC76G GPS（¥86，SH1.0 板对板直插零焊接）；上车接 ASC 延长线（pin4 CAN_H / pin12 CAN_L / pin11 ACC / pin1·9 GND）</li>
       <li><b>架构</b>：CAN 500 kbit/s <b>只听模式</b>（不发任何帧）+ GPS 10 Hz → BLE → RaceChrono「RaceChrono DIY」设备；频道配置用现成 <code>ZD8.rcz</code></li>
-      <li><b>现在就能读</b>：转速(0x40, 100Hz)、车速、挡位、油温/水温(0x345)、四轮胎压(0x6E2 中国版公式)、G 力、转向角、制动压力等 20+ 通道</li>
-      <li><b>读不到的</b>：四轮轮速只在 DCM 口（不值得为此迁移）；MAP/空燃比等 OBD 请求式数据拿不到（纯监听是刻意安全设计，需要时并一个 ELM327）；机油压力原厂无传感器（固件模块已备好，GPIO8/9，默认开启且自动识别是否接入——没接不影响运行）</li>
+      <li><b>现在就能读</b>：转速(0x40, 100Hz)、车速、挡位、水温/油温(0x345)、四轮胎压(0x6E2 中国版公式)、G 力、转向角、制动压力等 20+ 通道。注意：CAN 车速 13 位 ≈128.5 km/h 封顶（实时车速 GPS 优先；App 圈速用 GPS 不受影响），详见 README §8.2</li>
+      <li><b>读不到的</b>：四轮轮速只在 DCM 口（不值得为此迁移）；MAP/空燃比等 OBD 请求式数据拿不到（纯监听是刻意安全设计，需要时并一个 ELM327）；机油压力/温度原厂无传感器（固件模块已备好：GPIO8/9，<b>默认关闭</b> ENABLE_OIL_SENSOR=0，装好传感器/分压电阻后再改 1；没接完全不影响其余功能）</li>
       <li><b>烧录</b>：Arduino IDE + esp32 3.x（TinyGPSPlus 已内嵌草图，无需装库），板型 ESP32S3 Dev Module / 16MB / OPI PSRAM（README 逐项照抄表）</li>
     </ul>
   </div>
@@ -145,7 +150,7 @@
     <ul class="todo">
       <li class="done">方案书定稿：硬件清单 / 接线 / 可读性清单（8.1–8.6 速查表）/ 与上游差异对照</li>
       <li class="done">固件移植完成（Arduino 草图，台架与上车流程齐备）</li>
-      <li class="now">阶段 1：买主板 → 台架点亮 + 烧录（nRF Connect 见 BRZ CAN Pulse）</li>
+      <li class="now">阶段 1：买主板 → 台架点亮 + 烧录（nRF Connect 里找 <b>Jackies BRZ</b>）</li>
       <li>阶段 2：加 GPS 模块 → RaceChrono 看到定位</li>
       <li>阶段 3：接 ASC 线上车 → CAN 频道出数（钥匙 ON 自动重连）</li>
       <li>阶段 4：可视化/报警头（display/ 子项目，微雪 1.46B 有线分板）——方案已定案</li>
@@ -262,6 +267,38 @@
   <div class="meta">源文件：brz-tune/docs/brz-tune-solution.md · 9 章</div>
 </section>
 
+<!-- ================= brz-ecu ================= -->
+<section class="view" id="view-ecu">
+  <a class="back" href="#/">← 返回总览</a>
+  <h1>brz-ecu <span class="badge info">方案 v1.0 · 待标定</span></h1>
+  <div class="tagline">只开原厂功能、不刷一阶动力：rev hang 关闭 / 降挡补油 / 油门响应 · 可逆优先</div>
+
+  <div class="panel">
+    <h2>方案速览</h2>
+    <ul>
+      <li><b>rev hang（松油门转速不退）</b>：纯 ECU 软件策略，<b>只有改 ROM 能关</b>（EcuTek，须 Master Tuner；Gen2 车主侧只有 ECU Connect + PhoneFlash，ProECU 自刷白名单仅 MY2012–2021）</li>
+      <li><b>降挡补油</b>：ZD8 原厂 MT 没有；EcuTek Downshift Auto Blip 属「新增」；自研 = 信号注入，门槛高、放最后</li>
+      <li><b>油门响应</b>：唯一能 DIY 的——APPS 双路 0–5V 中间人（OEM 对插），对标 Pedal Commander PC63；开源谱系 comma pedal / VolvoPedalCommander，必须 fail-safe（常闭继电器直通 + 输出钳位 + 双路比例校验）</li>
+      <li><b>可逆性</b>：油门响应拔掉即回原厂；ROM 刷回原厂即可还原（车商也看不出）</li>
+      <li><b>预算</b>：A 只改油门响应 ¥150–300（成品 ~¥2000）→ B + rev hang ROM 累计 ~¥0.5–1.4 万 → C + 降挡补油</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2>进度</h2>
+    <ul class="todo">
+      <li class="done">方案书 v1.0（2026-12-04）：rev hang / 降挡补油 / 油门响应三条路线 + DIY 分级 + fail-safe</li>
+      <li class="now">ELM327 标定踏板双路（221278/221279）→ 面包板直通验证</li>
+      <li>问 Master Tuner：rev hang 的 map 项与安全改法、报价</li>
+      <li>跟踪国产 OBD 刷写产品（最省事路线）</li>
+      <li>台架验证 P2138 判定窗口</li>
+    </ul>
+  </div>
+
+  <a class="btn" href="brz-ecu/docs/brz-ecu-features-solution.html">打开完整方案书</a>
+  <div class="meta">源文件：brz-ecu/docs/brz-ecu-features-solution.md · 9 章</div>
+</section>
+
 <!-- ================= tools ================= -->
 <section class="view" id="view-tools">
   <a class="back" href="#/">← 返回总览</a>
@@ -284,7 +321,7 @@
 (function(){
   var map = {
     '': 'view-home', can:'view-can', fold:'view-fold',
-    audio:'view-audio', tune:'view-tune', tools:'view-tools'
+    audio:'view-audio', tune:'view-tune', ecu:'view-ecu', tools:'view-tools'
   };
   function route(){
     var h = location.hash.replace(/^#\/?/, '');

@@ -302,16 +302,16 @@ static void testAlarmEngineOilTemp() {
 	AlarmEngine eng;
 	AlarmEventPayload ev;
 	eng.begin(0);
-	CHECK(!eng.feedOilTemp(120, 100, ev));
-	CHECK(eng.feedOilTemp(130, 200, ev));  // warn at 130
+	CHECK(!eng.feedOilTemp(110, 100, ev)); // 110 < warn(120): normal
+	CHECK(eng.feedOilTemp(120, 200, ev));  // warn at 120（brz-tune 收油红线）
 	CHECK_EQ_U32(ev.level, LEVEL_WARN);
-	CHECK(eng.feedOilTemp(140, 300, ev));  // crit at 140
+	CHECK(eng.feedOilTemp(130, 300, ev));  // crit at 130（极限区）
 	CHECK_EQ_U32(ev.level, LEVEL_CRIT);
-	CHECK(!eng.feedOilTemp(135, 400, ev)); // 135 <= critClear(134)? No, 135>134: stays CRIT
+	CHECK(!eng.feedOilTemp(125, 400, ev)); // 125 > critClear(124): stays CRIT
 	CHECK_EQ_U32(eng.levelOf(ALARM_OIL_TEMP), LEVEL_CRIT);
-	CHECK(eng.feedOilTemp(134, 500, ev));  // 134 <= 134: down to WARN
+	CHECK(eng.feedOilTemp(124, 500, ev));  // 124 <= 124: down to WARN
 	CHECK_EQ_U32(ev.level, LEVEL_WARN);
-	CHECK(eng.feedOilTemp(126, 600, ev));  // <= clear(126): normal
+	CHECK(eng.feedOilTemp(116, 600, ev));  // <= clear(116): normal
 	CHECK_EQ_U32(ev.level, LEVEL_NORMAL);
 }
 

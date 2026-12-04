@@ -8,15 +8,16 @@
 | 子项目 | 阶段 | 状态 | 卡点 / 下一步 |
 |---|---|---|---|
 | **brz-can**（CAN+GPS→RaceChrono） | 固件 | ✅ 完成 | 无。658KB/30%，esp32 3.3.12 全量编译通过 |
-| | BLE 连通 | ✅ 完成 | RaceChrono 三能力（GPS/CAN bus/Monitor）全勾连接稳定，0 断开 |
+| | BLE 连通 | ✅ 完成 | RaceChrono 三能力（GPS/CAN bus/Monitor）全勾连接稳定，0 断开；设备名 **`Jackies BRZ`** |
 | | GPS 硬件 | ⏳ 差 4 根线 | **缺公对公杜邦线**（2.54 排针形态）→ 到手后按 README §5.1 接线锁星 |
-| | ASC 取电取 CAN | ⏳ 待压接 | T 桥胶壳+端子**已到货**（¥21）；线材规格已定；按 README §2.3 六步做 |
+| | ASC 取电取 CAN | ⏳ 待压接 | T 桥胶壳+端子**已到货**（¥21，仅壳+端子；满配 16 芯 ≈¥70）；线材规格已定；按 README §2.3 六步做 |
 | | 上车实测 | ⏳ 待前两项 | 之后跑 M3：全 PID 验证 + 圈速闭环 |
-| **brz-can/display**（报警头小屏） | 方案 | ✅ 定案 v1.2 | 15 章方案书 + 固件 5 文件已就绪 |
+| **brz-can/display**（报警头小屏） | 方案 | ✅ 定案 v1.3 | 15 章方案书 + 固件 5 文件已就绪；供电拓扑已收口（主板无 5V 出脚 → DC-DC 就近产生 5V 走 4 芯线） |
 | | 硬件 | ⏳ 未下单 | 微雪 ESP32-S3-Touch-LCD-1.46B ¥149.48 |
 | **brz-auto-fold**（锁车收镜+升窗） | 方案 | ✅ 定稿 M0 | 待打样，独立 ESP32-C3 小板 |
 | **brz-audio-soundproof**（隔音+音响） | 方案 | ✅ v1.3 | 待实车核验（中音位/门板尺寸） |
 | **brz-tune**（整车改装总案） | 方案 | ✅ v1.0 | 待确认实车版本（STI Sport 与否）决定 S2 优先级 |
+| **brz-ecu**（ECU 原厂功能：rev hang/降挡补油/油门响应） | 方案 | ✅ v1.0 | 只做功能开关不刷动力；**第一步=油门响应（可逆、便宜）**；rev hang 需 Master Tuner ROM |
 
 ## 二、手上零件的状态
 
@@ -25,9 +26,9 @@
 | 微雪 ESP32-S3-RS485-CAN 主板 | 📦 已到 | 台架已点亮、已烧录 |
 | 微雪 LC76G GPS 模块 | 📦 已到 | 8P SH1.0 母座，**不能直插主板 4P 座** |
 | 公对公杜邦线（4 根） | ❌ **缺** | 2.54 排针形态，淘宝几块钱一板；到手即可锁星 |
-| TE 1376106-1 公胶壳 + 1376109-1 公端子 | 📦 已到 | ¥21 那单 |
-| TE 1318386-1 母胶壳 + 1123343-1 母端子 | 📦 已到 | 同上 |
-| 22AWG 17/0.12TS 0.2mm² 外径 1.6mm 线 | 📦 已到 | 压接时**铜丝对折填满压线筒** |
+| TE 1376106-1 公胶壳 + 1376109-1 公端子 | 📦 已到 | ¥21 那单（只含胶壳+端子） |
+| TE 1318386-1 母胶壳 + 母端子 1-1411552-1（首选）/ 1123343-1（等价替代） | 📦 已到 | 同上（README §2.2 已把两型号列为均可） |
+| 22AWG 17/0.16TS ≈0.35mm² 外径 1.6–1.9mm 汽车线（TXL/XLPE 125℃） | 📦 已到 | 0.2mm²/17-0.12 只在备用口能用，**与 025 端子压接偏松**；压接时铜丝对折填满压线筒 |
 | 热缩管 2:1 双壁带胶 φ2.4/φ3.2 | 📦 待买 | 压接必需件，几块钱 |
 | 布基绒布胶带 + 尼龙扎带 | 📦 待买 | 车内走线固定 |
 | 机油压力/温度传感器（可选） | ❌ 未买 | 装时把 `ENABLE_OIL_SENSOR` 改回 1 |
@@ -38,14 +39,45 @@
 | 文档 | 内容 | 版本 |
 |---|---|---|
 | [brz-can/README.md](brz-can/README.md) | 保姆级全流程：硬件/接线/T 桥教程/材料/烧录/台架/上车/排错/踩坑 12 条 | 持续更新 |
-| [brz-can/docs/brz-can-solution.html](brz-can/docs/brz-can-solution.html) | 方案书：总览/架构/改动对照/测试/风险/路线图 | v2.4 |
-| [brz-can/display/brz-can-display-solution.html](brz-can/display/brz-can-display-solution.html) | 报警屏方案（15 章） | v1.2 |
+| [brz-can/docs/brz-can-solution.html](brz-can/docs/brz-can-solution.html) | 方案书：总览/架构/改动对照/测试/风险/路线图 | v2.5 |
+| [brz-can/display/brz-can-display-solution.html](brz-can/display/brz-can-display-solution.html) | 报警屏方案（15 章） | v1.3 |
 | [brz-auto-fold/docs/](brz-auto-fold/docs/) | 自动收镜升窗 | M0 |
 | [brz-audio-soundproof/docs/](brz-audio-soundproof/docs/) | 隔音 + 音响三阶段 | v1.3 |
 | [brz-tune/docs/](brz-tune/docs/) | 整车改装总案 + 年检合规 | v1.0 |
+| [brz-ecu/docs/](brz-ecu/docs/) | ECU 原厂功能：rev hang / 降挡补油 / 油门响应（只开功能不刷动力） | v1.0 |
 | [index.html](index.html) | 浏览器主入口（卡片式导航） | — |
 
-## 四、最近的三个关键结论（省得再踩）
+## 四、全车预算总账（把各方案的"分项预算"合起来看）
+
+| 项 | 范围 | 说明 |
+|---|---|---|
+| brz-tune C 档（累计） | ¥7.0–10.5 万 | 含 S0–S5 全部；A 档 ¥1.2–1.8 万、B 档 ¥4–6.5 万 |
+| brz-audio-soundproof（默认路线） | ¥0.61–1.82 万 | 三阶段默认做完；"全做"上限 ¥0.69–1.82 万，差异在地板全铺 |
+| brz-can + display | ≈¥480 | 主板 ¥119 + GPS ¥86 + 屏 ¥149.48 + T 桥 ¥70 + 线材 ≈¥50 |
+| brz-auto-fold | ≈¥40 | 独立 C3 小板 |
+| brz-ecu（档 A 油门响应） | ¥150–300 | 成品 Pedal Commander ≈¥2000 另计；rev hang ROM 另加 ¥0.4–1.3 万 |
+| **合计（tune C + 其余默认）** | **≈¥7.7–12.4 万** | 不含 rev hang/降挡补油的 ROM 定制费；不含 EcuTek 一阶（已含在 tune S4） |
+
+> 口径提醒：tune 的"累计"已含 S4 EcuTek 一阶；brz-ecu 的 ROM 定制若与一阶同一次刷写，工时/费用可合并议价——**但决策口径仍分开**（一阶=动力灰区，功能开关=可逆不改排放）。
+
+## 五、待核实清单（汇总，别再散落各处）
+
+| # | 事项 | 在哪本方案 | 验证方式 |
+|---|---|---|---|
+| 1 | 实车是否 STI Sport 版（决定 S2 避震优先级） | brz-tune | 看行驶证/配置单 |
+| 2 | 6 喇叭还是 8 喇叭、主机声道、预埋插头 | brz-audio-soundproof | 拆门板前先数喇叭/看插头 |
+| 3 | 中音件号 86301CA140、门板开口 6.75"、2Ω 阻抗 | brz-audio-soundproof | 零件商核对 + 万用表 |
+| 4 | 地板/备胎槽现状、放倒异响 | brz-audio-soundproof | 实车看 |
+| 5 | 主板 GPIO17/18 是否被板上 RS485 占用 | brz-can/display | 万用表通断 + 丝印，被占退 4/5 或 38/39 |
+| 6 | 1.46B 屏外接喇叭脚位 | brz-can/display | 微雪 wiki（已清空，只能实测） |
+| 7 | 1.85C-BOX / LC76G IPEX 版本价格 | brz-can/display | 下单页实时价 |
+| 8 | ASC 口取电取 CAN 全链路（16 芯直通 + 4 芯复用） | brz-can | 压接后先万用表测通断，再上车 |
+| 9 | ZD8 车速 128.5 封顶、0x143 第二源 | brz-can | 赛道实测对比 GPS；需要时解 0x143（公式未验证） |
+| 10 | rev hang 的 ProECU map 项与安全改法 | brz-ecu | 问 Master Tuner |
+| 11 | 踏板双路实测电压范围、P2138 判定窗口 | brz-ecu | ELM327 221278/221279 + 台架 |
+| 12 | 国产 OBD 刷写产品价格/上市 | brz-ecu | 圈友渠道跟踪 |
+
+## 六、最近的三个关键结论（省得再踩）
 
 1. **RaceChrono "连上 1 秒就断"** = 建 DIY 设备时勾选的能力，App 会逐项校验固件有没有对应特征值；缺一个就静默断开、连 0x0001 都不读。本版 0x0001–0x0006 已补全。
 2. **GRZ 的 ASC 口要保声浪，必须 16 芯全部直通**，只跳 4 根等于剪断 ASC 音频线。

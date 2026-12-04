@@ -73,7 +73,8 @@ footer{color:var(--muted);font-size:.78rem;border-top:1px solid var(--border);pa
     <a href="#trackday">5. 赛道日手册</a>
     <a href="#compliance">6. 年检合规速查</a>
     <a href="#budget">7. 预算三档</a>
-    <a href="#sources">8. 信息来源</a>
+    <a href="#links">8. 联动 &amp; 下一步</a>
+    <a href="#sources">9. 信息来源</a>
   </nav>
 </aside>
 <main>
@@ -303,8 +304,18 @@ footer{color:var(--muted);font-size:.78rem;border-top:1px solid var(--border);pa
 <blockquote>缩减建议：S3 顶吧拉杆最后买（增益最小）；S4 进气可砍（收益最小）；<b>S0 和 S1 永远不砍</b>。</blockquote>
 </section>
 
+<section id="links">
+<h2>8. 与其他子项目联动 &amp; 下一步</h2>
+<ul>
+<li><b><a href="../brz-can/docs/brz-can-solution.html">brz-can</a></b>：本方案 S5 的数据采集层（CAN 直采 + GPS → RaceChrono），赛道日复盘的核心工具；其 display 报警屏的油温阈值（Warn 120℃ / Crit 130℃）即本方案 §S5 的收油红线，两处口径已对齐（2026-12-04 收口）。</li>
+<li><b><a href="../brz-ecu/docs/brz-ecu-features-solution.html">brz-ecu</a>（ECU 原厂功能）</b>：S4 只做 EcuTek 一阶；<b>rev hang / 降挡补油 / 油门响应</b>见 brz-ecu 方案，与本方案共用「刷回原厂可逆」的原则——同一份 ROM 可一次做完，但决策口径分开（一阶=动力灰区，功能开关=可逆不改排放）。</li>
+<li><b><a href="../brz-audio-soundproof/docs/brz-audio-soundproof-solution.html">brz-audio-soundproof</a></b>：若上中尾段排气，注意车内隔音批次②的隔音棉与排气热辐射的相处（备胎槽只铺不贴的原则不变）。</li>
+<li><b>下一步</b>：确认实车版本（STI Sport 与否）→ 店比价 → 带教练的赛道初体验 → 盯《汽车改装管理办法》正式稿。</li>
+</ul>
+</section>
+
 <section id="sources">
-<h2>8. 信息来源</h2>
+<h2>9. 信息来源</h2>
 <ul>
 <li>GB 38900-2020 外形/轮胎检验口径 + 164 号令备案清单：机动车检验标准（外形检验篇）、检测行业年审通关指引（jiance.cn 2025-11）</li>
 <li>《汽车改装管理办法（征求意见稿）》43 项清单：工信部 2026-11-13（中国青年报/钱江晚报、车市独家、汽车之家车家号解读）</li>
@@ -321,7 +332,7 @@ footer{color:var(--muted);font-size:.78rem;border-top:1px solid var(--border);pa
 </ul>
 </section>
 
-<footer>brz-tune · v1.0 · 2026-12-02 · 生成于 brz-diy 子项目体系 · MD 源：docs/brz-tune-solution.md</footer>
+<footer>brz-tune · v1.0（2026-12-04 与 brz-ecu / brz-can display 口径对齐）· 2026-12-02 · 生成于 brz-diy 子项目体系 · MD 源：docs/brz-tune-solution.md</footer>
 </main>
 <script>
 const links=[...document.querySelectorAll('#nav a')];

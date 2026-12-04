@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BRZ ECU 原厂功能方案书 · rev hang / 降挡补油 / 油门响应</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1c2333; --border:#30363d;
+  --text:#e6edf3; --muted:#8b949e; --accent:#e3b341; --accent2:#58a6ff;
+  --ok:#3fb950; --warn:#d29922; --bad:#f85149;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;display:flex;min-height:100vh}
+.sidebar{width:260px;min-width:260px;background:var(--panel);border-right:1px solid var(--border);padding:1.5rem 1rem;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand h1{font-size:1.05rem;color:var(--accent)}
+.brand h2{font-size:.78rem;color:var(--muted);font-weight:400;margin:.2rem 0 1rem}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:1.2rem}
+.chip{font-size:.7rem;padding:.15rem .55rem;border:1px solid var(--border);border-radius:99px;color:var(--muted)}
+.chip.hot{color:var(--accent);border-color:var(--accent)}
+nav a{display:block;padding:.42rem .7rem;color:var(--muted);text-decoration:none;font-size:.83rem;border-radius:8px;border-left:2px solid transparent}
+nav a:hover{color:var(--text);background:var(--panel2)}
+nav a.active{color:var(--accent);background:var(--panel2);border-left-color:var(--accent)}
+main{flex:1;padding:2.5rem 3rem;max-width:980px}
+.meta-note{background:var(--panel2);border:1px solid var(--border);border-left:3px solid var(--accent2);border-radius:8px;padding:.9rem 1.1rem;font-size:.85rem;color:var(--muted);margin-bottom:2rem}
+section{margin-bottom:3rem;scroll-margin-top:1.5rem}
+h2{font-size:1.35rem;border-left:4px solid var(--accent);padding-left:.7rem;margin-bottom:1.2rem}
+h3{font-size:1.05rem;color:var(--accent2);margin:1.4rem 0 .6rem}
+p{margin:.5rem 0}
+ul{padding-left:1.3rem;margin:.4rem 0}
+li{margin:.25rem 0}
+table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.86rem}
+th,td{border:1px solid var(--border);padding:.5rem .7rem;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--accent);white-space:nowrap}
+tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+code{background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:.05rem .35rem;font-size:.85em;color:#79c0ff}
+blockquote{border-left:3px solid var(--warn);background:rgba(210,153,34,.08);padding:.7rem 1rem;border-radius:6px;margin:1rem 0;font-size:.88rem}
+.tag{display:inline-block;font-size:.72rem;padding:.08rem .5rem;border-radius:99px;white-space:nowrap}
+.tag.g{background:rgba(63,185,80,.15);color:var(--ok);border:1px solid rgba(63,185,80,.4)}
+.tag.o{background:rgba(210,153,34,.15);color:var(--warn);border:1px solid rgba(210,153,34,.4)}
+.tag.r{background:rgba(248,81,73,.15);color:var(--bad);border:1px solid rgba(248,81,73,.4)}
+.check{color:var(--ok);font-weight:600}
+.warn{color:var(--warn);font-weight:600}
+.no{color:var(--bad);font-weight:600}
+.kbd{color:var(--accent);font-weight:600}
+footer{color:var(--muted);font-size:.78rem;border-top:1px solid var(--border);padding-top:1rem;margin-top:3rem}
+@media (max-width:860px){body{flex-direction:column}.sidebar{width:100%;min-width:0;height:auto;position:static}main{padding:1.5rem}}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <h1>BRZ ECU 功能方案书</h1>
+    <h2>26款 ZD8 · 只开原厂功能</h2>
+  </div>
+  <div class="chips">
+    <span class="chip hot">不刷一阶</span>
+    <span class="chip">rev hang</span>
+    <span class="chip hot">降挡补油</span>
+    <span class="chip">油门响应</span>
+    <span class="chip">可逆优先</span>
+  </div>
+  <nav id="nav">
+    <a href="#intro" class="active">1. 目标与边界</a>
+    <a href="#summary">2. 结论速览</a>
+    <a href="#revhang">3. rev hang</a>
+    <a href="#blip">4. 降挡补油</a>
+    <a href="#pedal">5. 油门响应（DIY）</a>
+    <a href="#bounds">6. 与其它子项目边界</a>
+    <a href="#budget">7. 预算与采购</a>
+    <a href="#todo">8. 待验证清单</a>
+    <a href="#sources">9. 信息来源</a>
+  </nav>
+</aside>
+<main>
+
+<div class="meta-note">
+版本 v1.0 · 2026-12-04 · 调研口径截至 2026-12。定位：<b>只开原厂功能，不刷一阶动力</b>（动力/一阶留在 brz-tune S4）。三件事：<b>关 rev hang / 降挡补油 / 油门响应曲线</b>。所有价格为行情参考，下单前以实时报价为准；凡「置信度」标注均来自社区一手贴，论坛反爬未取证的已注明。MD 源文件：<code>brz-ecu/docs/brz-ecu-features-solution.md</code>
+</div>
+
+<section id="intro">
+<h2>1. 目标与边界</h2>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td>要做</td><td>驾驶性/功能开关：rev hang 关闭、降挡补油、油门响应曲线</td></tr>
+<tr><td>不做</td><td>一阶动力调校、头段/三元、任何排放相关改动（与 brz-tune 分工）</td></tr>
+<tr><td>硬约束</td><td><span class="kbd">可逆优先</span>（能刷回原厂 ROM）；不拆三元；不长期依赖欺骗 ECU 的偏方</td></tr>
+<tr><td>手段</td><td>EcuTek ROM 定制 / 国产 OBD 刷写产品 / 自研单片机（仅油门响应可行）</td></tr>
+</table>
+<blockquote>三件事的技术本质完全不同，别混为一谈：<b>rev hang = ECU 软件策略（只有改 ROM）</b>；<b>降挡补油 = ZD8 原厂没有，属新增功能</b>；<b>油门响应 = 踏板信号整形（外挂盒子就能做）</b>。</blockquote>
+</section>
+
+<section id="summary">
+<h2>2. 结论速览</h2>
+<table>
+<tr><th>功能</th><th>最省事路线</th><th>自研可行性</th><th>可逆性</th></tr>
+<tr><td><b>rev hang 关闭</b></td><td>EcuTek ROM 定制（必须 Master Tuner）</td><td class="no">❌ 不可行（全世界无外挂方案）</td><td>刷回原厂 ROM 即还原</td></tr>
+<tr><td><b>降挡补油</b></td><td>EcuTek Downshift Auto Blip（同一份 ROM 里加）</td><td class="warn">⚠️ 理论可行、门槛高、风险最高</td><td>同上</td></tr>
+<tr><td><b>油门响应</b></td><td>Pedal Commander PC63（~$300，有 ZD8 SKU）</td><td class="check">✅ 中-高（APPS 中间人）</td><td>OEM 对插，拔掉即回原厂</td></tr>
+</table>
+<blockquote>一句话：<b>rev hang 必须动 ROM；油门响应可以纯外挂；降挡补油放最后。</b></blockquote>
+</section>
+
+<section id="revhang">
+<h2>3. rev hang（转速迟滞）</h2>
+<h3>3.1 是什么</h3>
+<p>松油门后转速不干脆回落——原厂故意让节气门保持微开片刻，把未燃混合气送进三元继续氧化（催化器加热/降排放）。代价：降挡转速对不上、换挡粘、跟趾不顺。</p>
+<ul>
+<li><b>不是 Flat-foot Shift（FFS）</b>。FFS 是 EcuTek 另一个真实功能（全油门不松离合换挡、ECU 减扭矩控转速），与 rev hang 并存、互不相干。</li>
+<li>ZD8 全球车主公认槽点；2027 款 GR86 官方改款说明也含「优化油门与换挡手感」（车家号 2026 转述）——原厂自己在回应，属真实、可改的驾驶性项目。</li>
+</ul>
+<h3>3.2 为什么没有外挂方案</h3>
+<blockquote>Revzone（EcuTek Master Tuner）原话：「nothing you replace will cure it / hardware can't fix a software decision」。多轮反证搜索：<b>没有任何外接盒子/信号拦截产品能关 rev hang</b>。轻量化飞轮只改善回落观感，不删策略；Pedal Commander 类只改「踩下」曲线，对 rev hang 无效。</blockquote>
+<h3>3.3 三条路（按现实性排序）</h3>
+<ol>
+<li><b>等国产 OBD 刷写产品（最省事）</b>：圈友反馈国产方案在开发测试中，若只开放 rev hang/补油/油门这类功能开关且价格低，优先选它。<span class="warn">价格/时间未知，待跟踪</span>。</li>
+<li><b>EcuTek（唯一成熟正解）</b>：
+<ul>
+<li>Gen2 BRZ/GR86（MY2022+）全系支持（含 PhoneFlash）。</li>
+<li><b>车主不能自刷自调</b>：ProECU Programming Kit 自刷白名单仅 MY2012–2021；Gen2 车主侧唯一硬件 = <b>ECU Connect 蓝牙接口</b>（从 Master Tuner 购，<b>无公开标价</b>）+ PhoneFlash，ROM 必须由 Master Tuner 定制，车主只负责刷入。</li>
+<li>参考价：Revzone（澳）Stage 1 含 rev hang 删除 <b>AU$1,895</b>；北美同类 <b>US$500–900</b>；COBB Flash Kit（官方 $725 / 经销商 $550）本质是 COBB 品牌的 EcuTek 调校服务，<b>同属此体系，绕不开调校师</b>。</li>
+<li>刷回原厂 = 车商收车也看不出（86/BRZ 车商原话），可逆性最好。Kit 硬件是 EcuTek 自家 Vehicle Interface + License 加密狗，<b>不是</b> Tactrix Openport。</li>
+</ul></li>
+<li><b>免刷土办法（不建议长期）</b>：拔离合器位置传感器（蓝色插头）骗 ECU 常驻空挡 → 绕过 rev hang 与低速迟滞。代价 = 失定速巡航 + 挡位显示（Reddit r/GR86 社区验证，<span class="warn">中置信度</span>）；年检/故障码风险自担。</li>
+</ol>
+<h3>3.4 纯开源逆向 = 死路</h3>
+<p>EcuFlash / RomRaider / rusEFI 均不支持 2022+（仅老 SH705x 平台）；GitHub 穷举「ZD8/GR86/FA24 ecu / denso reverse」= 0 个可用仓库（仅 sparkcyf/subaru-denso-tools 3★ 雏形）。</p>
+<h3>3.5 动手前必须确认</h3>
+<ul>
+<li>rev hang 在 ProECU BRZ 里的具体 map 项（节气门关闭速率 / 减速断油相关）与<b>安全改法</b>——问 Master Tuner，不要自己猜数值。</li>
+<li>关闭后冷启动排放与怠速稳定性（催化器加热策略被削弱，需实车观察）。</li>
+</ul>
+</section>
+
+<section id="blip">
+<h2>4. 降挡补油（Downshift Blip）</h2>
+<h3>4.1 原厂有没有</h3>
+<blockquote><b>ZD8 原厂 MT 没有自动补油</b>（toyota.com / subaru.com 2026 features 页均无 rev match / blip 字样；GR 系只有 GR Corolla / Yaris 的 iMT 有）。EcuTek <b>Downshift Auto Blip 是「新增」功能</b>，不是调整原厂已有项。</blockquote>
+<h3>4.2 两条实现路</h3>
+<ul>
+<li><b>EcuTek 侧（推荐先问价）</b>：买 Downshift Auto Blip，可调强度/条件；与 rev hang 同一次 ROM 里做，增量成本主要是调校师工时。</li>
+<li><b>自研侧（阶段 3，最后做）</b>：原理已验证——摩托 Translogic Blip Assist 串接 ride-by-wire 节气门信号注入，5 段调补油强度/时长；汽车界无民用成品（商业方案全走独立 ECU / 刷写）。
+<ul>
+<li>触发源 CAN 只听即可拿：<code>0x241</code> 离合开关（B5 &amp; 0x80）、<code>0x139</code> 车速、<code>0x040</code> 转速；齿比拟合已有 <b>128.6 / 77.5 / 54.5 / 42.9 / 35.3 rpm per km/h（1–5 挡）</b>。</li>
+<li>难点：离合踩下瞬间双路同步注入目标开度、接合前精确回落，任何超差即 <b>P2138 跛行</b>。简单放大器（Pedal Commander 类）做不了，需 comma pedal 级完整架构。</li>
+<li>参照（都是固件层，非外挂）：raph559/MS43X001_CUSTOM（BMW MS43 downshift blip 先例）、t556/s54_blip。</li>
+</ul></li>
+</ul>
+<blockquote><b>结论：实验性质，先封闭场地验证</b>，不进日常路线。</blockquote>
+</section>
+
+<section id="pedal">
+<h2>5. 油门响应（唯一能 DIY 的功能）</h2>
+<h3>5.1 原理（高置信度）</h3>
+<p>市售电子油门加速器（Pedal Commander 有 ZD8 适配 SKU <b>PC63</b>、Windbooster、Sprint Booster 同类）全部 = <b>APPS 线束中间人</b>：OEM 公母对插、不剪线，拦截踏板双路模拟信号 → 曲线修形 → 回传 ECU。官方自认「不增加马力」；第三方实测收益 ≈ 踏板行程缩短 0.1s，「感受真、性能无」。<b>单片机完全可复制此原理</b>，这是唯一能 DIY 的对标物。</p>
+<h3>5.2 电气事实</h3>
+<ul>
+<li>APPS = <b>双路独立模拟电压</b>（Main/Sub），0–5V 比例式。可经诊断 PID 实测标定：<code>GR86_MAIN_ACCEL_SENS</code> = 7E0.7E8.<b>221279</b>、<code>SUB</code> = <b>221278</b>（8bit ÷ 50 → V，满量程 5.1V）。</li>
+<li>踏板开度 100Hz 广播于 CAN <b>0x040</b>（B4/2.55 = %）——可做独立交叉校验。</li>
+<li>精确 mV 标定值未公开（维修手册被墙）：ELM327 读 221278/221279（怠速/全开/中间点各记一次）或万用表测踏板插头背针（点火 ON）。</li>
+<li><b>各车型双路比例不同</b>（BMW E90 第二路≈0.5×、Tesla≈2×），必须实测，不能套别人数值。</li>
+</ul>
+<h3>5.3 开源谱系（均核实过 README/源码）</h3>
+<table>
+<tr><th>项目</th><th>平台</th><th>要点</th></tr>
+<tr><td><b>comma pedal 生态</b></td><td>STM32F205</td><td>双 ADC→双 DAC，CAN 心跳+CRC+滚动计数控制接管/释放，量产装车数万台。joeljacobs/Interceptor（2018 鼻祖）、jflorchi/micro_pedal（F303 复刻，无 CAN 命令时直通）、Deggory/Neo-Interceptor-Comma-Pedal-in-KiCad（硬件复刻）</td></tr>
+<tr><td><b>michiel249/VolvoPedalCommander</b></td><td>Arduino Nano + MCP4725</td><td>复刻 Pedal Commander，曲线 <code>y=(x^i)/(255^(i-1))</code>，<b>已装车路试</b>。踩坑：踏板实际信号范围 <b>8–88%</b>（非 0–100%）；默认 Arduino PWM ECU 不认，需硬件定时器重配；引入 <b>~5ms 延迟</b></td></tr>
+<tr><td><b>Wim426F/Pedal-interceptor</b></td><td>STM32F205</td><td>三状态机（PASSTHROUGH / THROTTLEGATING / DRIVEBYWIRE）+ CAN CRC8(poly 0xD5) + 超时回退。金句：「0mV 输出看起来就像传感器故障」——输出必须保持在合理窗口内</td></tr>
+</table>
+<h3>5.4 P2138 风险（高置信度）</h3>
+<blockquote>双路电压必须按固定比例同步变化，不一致 → <b>CEL + Reduced Power 跛行</b>。Pedal Commander 官方 FAQ 自认：行驶中切模式、ECU 未休眠时安装都会亮灯。ZD8 判定窗口未知，需台架 + OBD 逐步验证。</blockquote>
+<h3>5.5 fail-safe 设计（按优先级，缺一不可）</h3>
+<ol>
+<li><b>常闭继电器上电默认物理直通</b>；MCU 断电/死机 = 自动回原厂信号（comma 同款架构）。</li>
+<li>输出<b>钳位</b>在实测 [松开电压, 满程电压] 窗口内。</li>
+<li>压摆率限制；双路差值持续校验。</li>
+<li>模式切换<b>仅松油门时</b>生效。</li>
+<li>可选 CAN 只听（ASC 口 + ESP32，与 brz-can 同架构）做闭环校验。</li>
+<li>OEM 对插即插即拔，故障秒回原厂。</li>
+</ol>
+<p><b>实施阶梯</b>：ELM327 标定 → 面包板直通验证（零修改过车）→ 加映射曲线 → 继电器 fail-safe → 长期使用。<span class="warn">不建议无 fail-safe 直接长期道路使用。</span></p>
+<p><b>成本</b>：ESP32-C3 / STM32F205 板 ¥30–80 + 双 ADC/DAC ¥10 + OEM 公母对插线束 ¥100 级 + 继电器 ¥10。比 Pedal Commander（~$300）便宜一半以上，但要多做标定与安全验证。</p>
+</section>
+
+<section id="bounds">
+<h2>6. 与其它子项目的边界</h2>
+<table>
+<tr><th>子项目</th><th>关系</th><th>边界</th></tr>
+<tr><td><a href="../brz-tune/docs/brz-tune-solution.html">brz-tune</a></td><td>S4 的 EcuTek 一阶是<b>动力</b>路线，本方案是<b>功能开关</b></td><td>同一份 ROM 可一次做完，但决策分开：一阶=灰区（排放实测/保险），功能=可逆且不改排放特征</td></tr>
+<tr><td><a href="../brz-can/README.md">brz-can</a></td><td>CAN 只听架构同源（ASC 口 50Hz 全帧）</td><td>brz-can 只记录不控制；油门板可复用它验证车速/转速</td></tr>
+<tr><td><a href="../brz-auto-fold/docs/brz-auto-fold-solution.html">brz-auto-fold</a></td><td><b>物理分板，不做深度联动</b></td><td>升窗触点=瞬时动作、失效后果轻；油门=高精度模拟中继、事关行车安全 → 独立板 + 常闭直通；仅共享取电/外壳/对插工艺</td></tr>
+</table>
+<p><b>年检口径</b>：rev hang 关闭、油门曲线不改排放特征，目视/排放检测看不出；<b>EcuTek 刷写本身属灰区</b>（同 brz-tune S4 口径），但可刷回原厂 ROM，复原成本 ≈ 一次工时。</p>
+</section>
+
+<section id="budget">
+<h2>7. 预算与采购</h2>
+<table>
+<tr><th>项</th><th>参考价</th><th>备注</th></tr>
+<tr><td>EcuTek ECU Connect 蓝牙接口</td><td>无公开标价（Master Tuner 购）</td><td>Gen2 车主侧唯一硬件</td></tr>
+<tr><td>Master Tuner ROM 定制（含 rev hang / Downshift Auto Blip）</td><td>AU$1,895 / US$500–900</td><td>Revzone 澳价含 Stage 1</td></tr>
+<tr><td>COBB Flash Kit</td><td>$550–725</td><td>同属 EcuTek 体系，绕不开调校师</td></tr>
+<tr><td>Pedal Commander PC63</td><td>~$300</td><td>油门响应成品，OEM 对插</td></tr>
+<tr><td>自研油门响应板</td><td>¥150–300（板+线束）</td><td>需自标定 + fail-safe</td></tr>
+<tr><td>ELM327</td><td>¥50–150</td><td>标定踏板双路必买</td></tr>
+</table>
+<table>
+<tr><th>档</th><th>内容</th><th>合计</th></tr>
+<tr><td><b>A 只改油门响应</b></td><td>成品 PC63 或自研板</td><td>¥300 / ¥150–300</td></tr>
+<tr><td><b>B + rev hang</b></td><td>A + Master Tuner ROM</td><td>+¥4000–13000 → 累计 ~¥0.5–1.4 万</td></tr>
+<tr><td><b>C + 降挡补油</b></td><td>B 的同一份 ROM 里加 Auto Blip；自研另算</td><td>增量以调校师报价为准</td></tr>
+</table>
+<blockquote>优先级建议：<b>先 A（立竿见影、可逆、便宜）→ 攒信息问 B 报价 → 降挡补油最后</b>。</blockquote>
+</section>
+
+<section id="todo">
+<h2>8. 待验证清单</h2>
+<table>
+<tr><th>#</th><th>事项</th><th>验证方式</th></tr>
+<tr><td>1</td><td>rev hang 的 ProECU map 项与安全改法</td><td>问 Master Tuner，别猜数值</td></tr>
+<tr><td>2</td><td>国产 OBD 刷写产品价格/上市时间</td><td>圈友渠道跟踪（最省事路线）</td></tr>
+<tr><td>3</td><td>踏板双路实测电压范围</td><td>ELM327 读 221278/221279，或背针万用表（点火 ON）</td></tr>
+<tr><td>4</td><td>ZD8 的 P2138 判定窗口</td><td>台架 + OBD 监控，逐步加偏差</td></tr>
+<tr><td>5</td><td>降挡补油所需 CAN 帧在 ASC 口是否齐全</td><td><code>0x241</code> 离合 B5 已确认可读；其余见 brz-can README §8</td></tr>
+</table>
+</section>
+
+<section id="sources">
+<h2>9. 信息来源</h2>
+<ul>
+<li>EcuTek：<code>ecutek.com/subaru-brz-gen-2-toyota-gr-86-support/</code>、<code>ecutek.com/proecu-programming-kit-supported-ecus/</code></li>
+<li>Revzone（rev hang 为什么不能外挂）：<code>revzone.com.au/vehicles/gr86-brz/rev-hang/</code></li>
+<li>Pedal Commander 双路/P2138：官方 FAQ、outbackjoe 分析、pedalcommander.cn ZD8 SKU</li>
+<li>Translogic Blip Assist（摩托补油原理）：<code>translogicusa.com/blip-assist.php</code></li>
+<li>CAN/踏板帧与齿比：OBDb/Toyota-GR86 signalsets、Clamshell-Patty/gr86-brz-shift-analyzer</li>
+<li>社区验证：Reddit r/GR86（拔离合传感器骗子法，中置信度）、gr86.org / ft86club 讨论帖（反爬未完全取证）</li>
+<li>记忆页：<code>brz-obd-ecutek.md</code>（EcuTek 体系）、<code>brz-ecu-diy.md</code>（DIY 三路分级）</li>
+</ul>
+</section>
+
+<footer>brz-ecu · v1.0 · 2026-12-04 · 生成于 brz-diy 子项目体系 · MD 源：docs/brz-ecu-features-solution.md</footer>
+</main>
+<script>
+const links=[...document.querySelectorAll('#nav a')];
+links.forEach(a=>a.addEventListener('click',()=>{links.forEach(x=>x.classList.remove('active'));a.classList.add('active');}));
+const secs=[...document.querySelectorAll('section[id]')];
+addEventListener('scroll',()=>{
+  let cur=secs[0].id;
+  for(const s of secs){if(s.getBoundingClientRect().top<120)cur=s.id;}
+  links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+cur));
+},{passive:true});
+</script>
+</body>
+</html>
