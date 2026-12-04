@@ -80,7 +80,7 @@
 <span class="tag">UART 有线主从</span>
 <span class="tag">MAX98357 外放</span>
 <span class="tag">GR86 / BRZ ZD8</span><br>
-版本 v1.2 · 2026-12-02 定案 · brz-can 子项目（姊妹方案：<a href="../docs/brz-can-solution.html">brz-can 主方案书</a>）
+版本 v1.3 · 2026-12-04 定案（v1.3 跨方案冲突收口：取电点统一 ASC Pin11、5V 出处、油温阈值对齐 tune 120 红线、引脚表纠错）· brz-can 子项目（姊妹方案：<a href="../docs/brz-can-solution.html">brz-can 主方案书</a>）
 </p>
 
 <!-- ============ 1 ============ -->
@@ -105,11 +105,13 @@
 </table>
 <h3>2.2 拓扑与接线</h3>
 <pre>车辆 CAN(ASC 口) ──> [主板 brz-can ESP32-S3] ──UART(460800+, 3.3V TTL)──> [屏板 1.46B]
-        12V ACC ──────┘  │                                    │
-                       LC76G(GPS)                          板载喇叭 / MAX98357
-                             └── 4 芯线同时供电：5V / GND / TX / RX（主板 → 屏板）</pre>
+    ASC Pin11 +12V ACC ─┬─> DC 端子 V+        │                                    │
+                        │                   LC76G(GPS)                      板载喇叭 / MAX98357
+                        └─> [DC-DC 9–36V→5V/3A] ──> 5V ──┐
+                            4 芯线 = 5V(DC-DC 出) / GND / TX / RX ── 主板位 ──> 屏安装位</pre>
 <ul>
-<li>主板侧用空闲 UART（候选 GPIO17/18，<b>装前对照排针丝印复核</b>；GPIO15/16=CAN、GPIO1/2=GPS、GPIO43/44=USB 调试不可占用）。</li>
+<li>主板侧用空闲 UART：候选 <b>GPIO17/18</b>（<b>装前对照排针丝印复核</b>——本板带 RS485 收发器，17/18 是否被板上占用无法在线确认，微雪 wiki 已清空）。已被占用的：GPIO15/16=CAN、GPIO1/2=GPS、GPIO8/9=机油传感器（可选）、GPIO11/12/13=报警音 I2S、<b>GPIO19/20=原生 USB（USB 调试就是它，不是 43/44）</b>、GPIO33–37=OPI PSRAM、GPIO26–32=Flash、GPIO43/44=UART0 调试串口、GPIO0/3/45/46=strapping。完整引脚总表见主板 README §5.2。</li>
+<li>17/18 若确认被 RS485 占用，退回 GPIO4/5 或 GPIO38/39；TX/RX 交叉接、必须共地。</li>
 <li>3.3V TTL 直连，无需电平转换（两板同为 3.3V 逻辑）。</li>
 <li>遥测量级仅 KB/s，460800 波特余量充足；保留 115200 起步调试模式。</li>
 </ul>
@@ -133,7 +135,7 @@
 <tr><td><b>微雪 ESP32-S3-Touch-LCD-1.46B（带盖板）</b></td><td>1.46" 圆触 412×412 IPS</td><td class="fix">✅ 板载编解码+喇叭+麦克风</td><td>✅ MicroSD</td><td>✅ PWM（官方 demo 自带亮度滑条实证）</td><td>¥149.48</td><td class="fix">✅ 主推</td></tr>
 <tr><td>微雪 ESP32-S3-LCD-1.85C</td><td>1.85" 圆触 360×360</td><td>✅ 贴片喇叭</td><td>✅</td><td>✅</td><td>¥199.98（<a href="https://www.iceasy.com/">爱易派</a>原厂 ¥189.2）</td><td>要更大字号选它</td></tr>
 <tr><td>微雪 ESP32-S3-LCD-1.85C-BOX</td><td>同上</td><td class="fix">✅ 音箱腔体，外放高一档</td><td>✅</td><td>✅</td><td>约 ¥250（下单页为准）</td><td>怕噪音不够直选这个</td></tr>
-<tr><td>微雪 ESP32-S3-Touch-LCD-1.28</td><td>1.28" 圆触 240×240 GC9A01</td><td>❌ 需自焊蜂鸣器（GPIO4/5 预留 MOS 触点）</td><td>❌</td><td>✅（BL=GPIO2）</td><td>¥119.18</td><td>预算款</td></tr>
+<tr><td>微雪 ESP32-S3-Touch-LCD-1.28</td><td>1.28" 圆触 240×240 GC9A01</td><td>❌ 需自焊蜂鸣器（GPIO4/5 预留 MOS 触点）</td><td>❌</td><td>✅（BL=GPIO2）</td><td>¥119.18</td><td><s>预算款</s> 备选——省 ¥30 要自焊蜂鸣器且无 MicroSD；本方案<b>主推 1.46B</b></td></tr>
 </table>
 <p><b>排除项</b>：AMOLED 圆屏系（1.32/1.43/1.75/1.8）——常亮仪表烧屏风险 + 仅麦克风无外放；DualEye-1.28 双屏——过度设计。</p>
 <div class="panel info"><b>购买备注</b>：斑梨 SpotPear 是该 1.46 系列代工厂（同硬件 SKU 020504600000，约 ¥114.9）；微雪官方资料齐全：<a href="https://docs.waveshare.net/ESP32-S3-Touch-LCD-1.46/">文档中心</a>（Arduino 页含官方 demo、<a href="https://www.waveshare.net/w/upload/b/bf/ESP32-S3-Touch-LCD-1.46.pdf">原理图 PDF</a>、结构图纸 RAR 可直接建模）。Arduino 环境约束：esp32 板包 3.0.2–3.1.1、LVGL 8.3.10 离线装、音频库 ESP32-audioI2S v2.0.0。</div>
@@ -144,12 +146,12 @@
 <table>
 <tr><th>报警</th><th>数据源</th><th>Warn（黄屏+两短鸣）</th><th>Crit（红闪+急促连鸣）</th></tr>
 <tr><td>水温过高</td><td>CAN 0x345（E-40℃）</td><td>≥105℃</td><td>≥115℃</td></tr>
-<tr><td>机油温度过高</td><td>CAN 0x345（D-40℃）</td><td>≥130℃</td><td>≥140℃</td></tr>
+<tr><td>机油温度过高</td><td>CAN 0x345（E-40℃）</td><td>≥120℃ <span class="sub">（tune 红线）</span></td><td>≥130℃</td></tr>
 <tr><td>CAN 掉线</td><td>帧缓存最后帧年龄</td><td>&gt;500ms</td><td>&gt;2s（持续红条常驻）</td></tr>
 <tr><td>GPS 掉线</td><td>LC76G 心跳年龄</td><td>&gt;2s</td><td>—</td></tr>
 <tr><td>换挡提示灯（可选）</td><td>0x40 转速</td><td colspan="2">按自定义换挡点逐段点亮 WS2812 灯环（非报警，纯提示）</td></tr>
 </table>
-<div class="panel warn">阈值为 FA24 常用赛道经验值初版，<b>上车实测后调</b>；所有阈值集中在 <code>alarm_config.h</code>，支持屏上菜单微调（触摸）。</div>
+<div class="panel warn">阈值口径：<b>油温红线以 brz-tune 为准——>120℃ 必须收油</b>（油变稀 → 油压掉），本屏 Warn=120℃（黄屏两短鸣）/ Crit=130℃（红闪连鸣，留 10℃ 余量给「看到→松油」的反应时间）；140℃ 只写在 <code>alarm_config.h</code> 注释里作「极限区」参考，不做报警点。水温沿用 FA24 经验值。全部阈值集中在 <code>alarm_config.h</code>，支持屏上菜单微调（触摸），<b>上车实测后调</b>。</div>
 <h3>4.2 状态机（带回滞，防阈值抖动反复触发）</h3>
 <pre>NORMAL ──值≥Warn阈值──> WARN ──值≥Crit阈值──> CRIT
   ▲                      │≥2s 低于(Warn-3℃)回滞    │<2s 低于(Crit-5℃)→WARN
@@ -164,9 +166,9 @@ CRIT 恢复必须经过 WARN（不许直接跳回 NORMAL），掉线类用持续
 <!-- ============ 5 ============ -->
 <h2 id="s5">5 · 供电方案</h2>
 <ol class="steps">
-<li class="step">取电点：保险丝盒 <b>ACC 位</b>（或点烟器后级）——钥匙 ON 通电、拔钥匙断电，与主板取电逻辑一致。</li>
-<li class="step">宽压 <b>DC-DC 模块 9-36V→5V/3A</b>（¥10 级）：冷启动电压跌到 6-8V 也稳；主板端子本可直吃 7-36V，DC-DC 主要为屏板分支提供干净 5V。</li>
-<li class="step"><b>电源只在主板一侧取</b>：一根 4 芯线（5V/GND/TX/RX）从主板拉到屏板，屏板由主板顺线供电（两板合计 &lt;1A，余量足），共地天然解决。</li>
+<li class="step">取电点与主板同源：<b>ASC Pin11 +12V ACC</b>（主方案书 §2.3 / §12 的唯一取电点；不另从保险丝盒取电，避免两路 ACC 并存导致双源并接）。主板 DC 端子 V+ 与 DC-DC 输入在 ASC 延长线末端同一个节点并联，DC-DC 输入侧串 1A 保险。</li>
+<li class="step">宽压 <b>DC-DC 模块 9-36V→5V/3A</b>（¥10 级）：冷启动电压跌到 6-8V 也稳；主板端子本可直吃 7-36V，DC-DC 只为屏板分支提供干净 5V。</li>
+<li class="step"><b>5V 的下游在哪</b>：主板对外只有 <code>V+/V−/H/L</code> 四个螺丝端子和 USB-C，<b>没有 5V 引出脚</b>——DC-DC 输出不进主板，而是与 4 芯线在同一根线缆里并走（5V / GND / TX / RX），从主板安装位拉到屏板。GND 与主板 V− 共地。</li>
 <li class="step">1.46B 的锂电池座<b>不装电池</b>：车内高温+长期浮充是鼓包套餐；ACC 断电即关机，上电 1–2 秒完成启动，无断电数据丢失顾虑（报警是实时功能，非记录功能）。</li>
 </ol>
 <div class="panel bad"><b>红线</b>：禁止屏板单独再接第二路电源形成双源并联；USB 与 12V 不允许同时给主板供电（与主方案书 §12 一致）。</div>
@@ -175,7 +177,7 @@ CRIT 恢复必须经过 WARN（不许直接跳回 NORMAL），掉线类用持续
 <h2 id="s6">6 · 车内走线设计</h2>
 <p class="sub">（本节自主方案书 §10 迁入——车内可见走线全部源于本可视化方案，统一在此维护）</p>
 <ol class="steps">
-<li class="step">全车走线分两段：<b>段①</b> 12V ACC（保险丝盒 → 副驾手套箱后主板位）；<b>段②</b> 4 芯屏线（主板位 → 屏安装位，前挡下沿或出风口）。</li>
+<li class="step">全车走线分两段：<b>段①</b> 12V ACC（ASC 延长线末端 → 手套箱后主板位，与主板同一取电点；DC-DC 模块贴装在该段末端）+ UART/5V 4 芯线起点；<b>段②</b> 4 芯屏线（主板位 → 屏安装位，前挡下沿或出风口），5V 由 DC-DC 在该段并入。</li>
 <li class="step">段①沿 A 柱/门框胶条隐藏，避免踩踏与拉动；进入手套箱后区域用魔术贴固定主板。</li>
 <li class="step">段②沿仪表台与挡风玻璃下沿的缝隙穿行（多数车打开密封条可塞入），到屏位留 5cm 余量做插拔检修。</li>
 <li class="step">所有线束用绒布胶带缠绕（防异响），扎带固定点间距 ≤15cm；接头避开金属锐边。</li>
@@ -233,7 +235,7 @@ CRIT 恢复必须经过 WARN（不许直接跳回 NORMAL），掉线类用持续
 <table>
 <tr><th>物品</th><th>参考价</th><th>备注</th></tr>
 <tr><td>微雪 ESP32-S3-Touch-LCD-1.46B</td><td>¥149.48</td><td>屏板主控（斑梨同硬件 ¥114.9）</td></tr>
-<tr><td>宽压 DC-DC 9-36V→5V/3A</td><td>~¥10</td><td>保险丝盒 ACC 取电</td></tr>
+<tr><td>宽压 DC-DC 9-36V→5V/3A</td><td>~¥10</td><td>并在 ASC Pin11（+12V ACC）节点取电，输出 5V 并入 4 芯线（主板无 5V 出脚）</td></tr>
 <tr><td>MAX98357A I2S 功放模块</td><td>~¥12</td><td>主板侧，接 3W 喇叭</td></tr>
 <tr><td>3W 全频喇叭（4Ω/8Ω）</td><td>~¥10</td><td>驾驶位出风口朝脸</td></tr>
 <tr><td>4 芯线 + 端子 + 绒布胶带 + 扎带</td><td>~¥15</td><td>段②屏线与固定</td></tr>
@@ -249,7 +251,7 @@ CRIT 恢复必须经过 WARN（不许直接跳回 NORMAL），掉线类用持续
 <tr><td>1</td><td>1.85C-BOX 国内实价</td><td>微雪商城/爱易派下单页</td></tr>
 <tr><td>2</td><td>LC76G 是否带 IPEX 天线座</td><td>查模块原理图或到手目检；有座才走 §9 有源天线方案</td></tr>
 <tr><td>3</td><td>1.46B 板载喇叭有无外接引脚</td><td>对照<a href="https://www.waveshare.net/w/upload/b/bf/ESP32-S3-Touch-LCD-1.46.pdf">原理图 PDF</a>；无则 MAX98357 主案权重更高</td></tr>
-<tr><td>4</td><td>主板可用 UART 引脚（GPIO17/18 候选）</td><td>对照主板排针丝印与已占引脚表</td></tr>
+<tr><td>4</td><td>主板可用 UART 引脚（GPIO17/18 候选）——<b>重点确认 17/18 是否被板上 RS485 收发器占用</b>（wiki 已清空）</td><td>万用表量 17/18 对 RS485 端子通断 + 对照排针丝印；被占则退 GPIO4/5 或 GPIO38/39（引脚总表：主板 README §5.2）</td></tr>
 <tr><td>5</td><td>ASC 口 CAN 帧全链路（主项目 M3 未完成）</td><td>硬件到手后台架验证（主方案书 §7）</td></tr>
 </table>
 
@@ -303,7 +305,7 @@ CRIT 恢复必须经过 WARN（不许直接跳回 NORMAL），掉线类用持续
 <b>一句话记住</b>：屏 = 你的画布（软件层面无所不画）；车 = 只读数据源（CAN 有什么才能显示什么）；原厂屏 = 别人家的屏（改不了，只能并排加）。
 </div>
 
-<p class="sub" style="margin-top:3em">文档版本 v1.2 · 2026-12-02 定案（v1.1 固件初版落地；v1.2 新增 §15 自定义边界）· 随仓库更新 · 依赖主项目 brz-can（遥测数据源）</p>
+<p class="sub" style="margin-top:3em">文档版本 v1.3 · 2026-12-04 定案（v1.1 固件初版落地；v1.2 新增 §15 自定义边界；v1.3 §2.2/§4/§5/§6 与主方案书及 brz-tune 口径对齐）· 随仓库更新 · 依赖主项目 brz-can（遥测数据源）</p>
 </main>
 </div>
 </body>

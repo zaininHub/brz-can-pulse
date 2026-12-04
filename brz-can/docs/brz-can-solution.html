@@ -78,7 +78,7 @@
 <span class="tag">LC76G GPS 10Hz</span>
 <span class="tag">RaceChrono DIY BLE</span>
 <span class="tag">GR86 / BRZ ZD8</span><br>
-版本 v2.4 · 2026-12-04 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-diy）
+版本 v2.5 · 2026-12-04 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-diy）
 </p>
 
 <!-- ============ 1 ============ -->
@@ -191,7 +191,7 @@ Core 0                                    Core 1
 <tr><td>GPS_Read</td><td>1</td><td>6</td><td>UART → TinyGPSPlus encode → 刷新 GpsCache</td></tr>
 <tr><td>RaceChronoGpsNotify</td><td>任意</td><td>4</td><td>GpsCache 有新样本 → 20B/3B GPS notify</td></tr>
 </table>
-<p><b>BLE 协议</b>：完全兼容 <a href="https://github.com/timurrrr/RaceChronoDiyBleDevice">RaceChrono DIY BLE 设备规范</a>——设备名 <code>BRZ CAN Pulse</code>，服务 0x1FF8，CAN 主特征 0x0001（4B 小端 PID + 8B 数据 + 1B 保留），过滤特征 0x0002（1B 命令 + 2B 大端间隔 + 4B 大端 PID），GPS 主特征 0x0003（同步位3bit+时距21bit / 定位质量2bit+星数6bit / 纬经度 1e7 度 / 高度 / 速度 / 航向 / HDOP / VDOP），GPS 时间特征 0x0004（同步位 + 年月日时打包）。<b>应用层零改动</b>，ZD8.rcz 直接可用。</p>
+<p><b>BLE 协议</b>：完全兼容 <a href="https://github.com/timurrrr/RaceChronoDiyBleDevice">RaceChrono DIY BLE 设备规范</a>——BLE 设备名 <code>Jackies BRZ</code>（项目名仍叫 brz-can / BRZ CAN Pulse，但手机搜的是设备名），服务 0x1FF8，CAN 主特征 0x0001（4B 小端 PID + 8B 数据 + 1B 保留），过滤特征 0x0002（1B 命令 + 2B 大端间隔 + 4B 大端 PID），GPS 主特征 0x0003（同步位3bit+时距21bit / 定位质量2bit+星数6bit / 纬经度 1e7 度 / 高度 / 速度 / 航向 / HDOP / VDOP），GPS 时间特征 0x0004（同步位 + 年月日时打包）。<b>应用层零改动</b>，ZD8.rcz 直接可用。</p>
 
 <!-- ============ 4 ============ -->
 <h2 id="s4">4 · 移植改动对照</h2>
@@ -201,11 +201,11 @@ Core 0                                    Core 1
 <tr><td>brz-can.ino（原 main.cpp）</td><td><b>复用</b></td><td>启动序列：initCanBus → initGps → initRaceChronoBle → startCanTasks(core0) → startGpsTasks(core1) → startRaceChronoTasks</td></tr>
 <tr><td>can_bus.h / can_bus.cpp</td><td class="fix">重写</td><td>引脚 GPIO15/16；仅保留 CAN1；<b>LISTEN_ONLY</b>；删 MCP2515 CAN2（本板无此芯片）</td></tr>
 <tr><td>gps.h / gps.cpp</td><td class="fix">重写</td><td>SkyTraq 二进制驱动 → LC76G NMEA：115200 直连、<code>$PAIR066,1,1,1,1,1,0</code>（五星座）、<code>$PAIR050,100</code>（10Hz）、校验和运行时计算；VDOP 改挂 <b>GNGSA</b> 第 17 字段</td></tr>
-<tr><td>rc_ble.h</td><td><b>复用+1行</b></td><td>设备名 "CAN Pulse BLE" → "BRZ CAN Pulse"</td></tr>
+<tr><td>rc_ble.h</td><td><b>复用+1行</b></td><td>设备名 "CAN Pulse BLE" → <b>"Jackies BRZ"</b>（v2.4 改，真值见 <code>rc_ble.h</code> 的 <code>kDeviceName</code>）</td></tr>
 <tr><td>rc_ble.cpp / rc_ble_tasks.cpp / rc_ble_helper.cpp / rc_ble_tasks.h / rc_ble_helper.h</td><td><b>复用</b></td><td>RaceChrono BLE GATT 服务、过滤协议、payload 编码，全部未动</td></tr>
 <tr><td>can_tasks.* / can_frame_cache.*</td><td><b>复用</b></td><td>收帧任务与 128 槽最新值缓存，全部未动</td></tr>
 <tr><td>gps_cache.* / gps_helper.* / gps_tasks.*</td><td><b>复用</b></td><td>GPS 缓存与 RaceChrono GPS 编码，全部未动</td></tr>
-<tr><td>sensor_tasks.* / sensor_readings.* / lib/sensor_math / test/</td><td><s>删除</s> → <b>找回</b></td><td>ASL 板专用（GPIO35/36 机油压力温度 ADC、MCP2515 转发），首版移植时删除；后以可选模块 <code>oil_sensor.h/.cpp</code> 找回（<code>ENABLE_OIL_SENSOR</code> 默认 1，标定参数原样保留，改为注入本地帧缓存，README 第九节；运行时<b>自动识别是否接入</b>：两路都未接则不发 0x7E0，接上 ≈125ms 上线、拔掉 5s 下线）</td></tr>
+<tr><td>sensor_tasks.* / sensor_readings.* / lib/sensor_math / test/</td><td><s>删除</s> → <b>找回</b></td><td>ASL 板专用（GPIO35/36 机油压力温度 ADC、MCP2515 转发），首版移植时删除；后以可选模块 <code>oil_sensor.h/.cpp</code> 找回。<b>注意引脚不是 35/36</b>：本板 GPIO33–37 被 OPI PSRAM 占用，复刻版改用 <b>GPIO8/9</b>（见 README §9.2/§5.2）。<code>ENABLE_OIL_SENSOR</code> <b>默认 0（关闭）</b>——裸板引脚悬空会误判「已接入」并注入垃圾 0x7E0 帧（2026-12-03 实测，README 踩坑 #5）；装好分压/上拉电阻后再改 1。标定参数原样保留，改为注入本地帧缓存，README 第九节；运行时<b>自动识别是否接入</b>：两路都未接则不发 0x7E0，接上 ≈125ms 上线、拔掉 5s 下线）</td></tr>
 <tr><td>platformio.ini</td><td><s>删除</s></td><td>改用 Arduino IDE 草图结构（brz-can/brz-can.ino）</td></tr>
 <tr><td>docs/ZD8.rcz</td><td><b>复用</b></td><td>作者从 ZD8 实车导出的 RaceChrono PID 配置，直接导入</td></tr>
 </table>
@@ -266,7 +266,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 </ul>
 <h3>测试 3：RaceChrono 蓝牙连接</h3>
 <ul>
-<li><b>操作</b>：RaceChrono → 设置 → 其他设备 → 添加其他设备 → <code>RaceChrono DIY</code> → <code>Bluetooth LE</code> → 选 <code>BRZ CAN Pulse</code>。</li>
+<li><b>操作</b>：RaceChrono → 设置 → 其他设备 → 添加其他设备 → <code>RaceChrono DIY</code> → <code>Bluetooth LE</code> → 选 <code>Jackies BRZ</code>。</li>
 <li><b>预期</b>：设备状态变绿/已连接；GPS 信号强度条出现数据。</li>
 </ul>
 <h3>测试 4：CAN 帧（需车在旁边）</h3>
@@ -286,7 +286,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <ol class="steps">
 <li class="step">把 <code>docs/ZD8.rcz</code> 传到手机（AirDrop / 微信"文件" / 网盘均可）。</li>
 <li class="step">RaceChrono → 设置 → <b>导入</b> → 选 ZD8.rcz → 确认导入（会注册 ZD8 的 PID 解码表）。</li>
-<li class="step">设置 → 其他设备 → <code>BRZ CAN Pulse</code>（已配对）→ 车辆与赛道设置里把它选为数据源，勾选需要的通道。</li>
+<li class="step">设置 → 其他设备 → <code>Jackies BRZ</code>（已配对）→ 车辆与赛道设置里把它选为数据源，勾选需要的通道。</li>
 <li class="step">建议勾选：RPM、车速、油温水温、方向盘转角、制动/油门开关、纵向/横向 G（来自 IMU 帧）。通道名以 ZD8.rcz 内定义为准。</li>
 </ol>
 <div class="panel info">ZD8.rcz 是上游作者从 2022 BRZ 实车导出的，PID 与 ZN8/ZD8 车身 CAN 完全对应；如果某通道没数据，多半是该车市场年款差异——把通道对应 CAN ID 告诉 AI，加进过滤白名单即可。录完想把数据叠到赛道视频上 → 见 §9（RaceChrono Pro，零开发）。</div>
@@ -352,6 +352,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <!-- ============ 12 ============ -->
 <h2 id="s12">12 · 风险与注意事项</h2>
 <div class="panel bad"><b>电气红线</b>：USB 与 12V 端子禁止同时供电；接 12V 前必测极性；12V 只接 Pin11（ACC），<b>绝不接常电</b>（会耗干电瓶）。</div>
+<div class="panel warn"><b>主板没有 5V 输出</b>：对外只有 <code>V+/V−/H/L</code> 端子与 USB-C。屏板（display 子项目）的 5V 必须从 <b>12V 节点（Pin11 → V+）</b>并接一只独立 DC-DC（9–36V→5V/3A）就地产生，再走 4 芯线进屏板；四条线两端定义见 README §5.2 与本方案 <a href="../display/brz-can-display-solution.html">display §5</a>。</div>
 <div class="panel warn"><b>总线安全</b>：固件为 LISTEN_ONLY + 隔离收发器双保险，理论上无法干扰总线。但请勿自行改回 NORMAL 模式、勿刷入其他固件后在车上长期通电测试。</div>
 <div class="panel warn"><b>法规与保修</b>：ASC 接口对插属可逆改装；拔掉 ASC 模块只影响声浪模拟。记录赛道数据请遵守场地规则；公开分享数据注意隐私（轨迹会暴露住宅/常去地点）。</div>
 <div class="panel info"><b>开源合规</b>：固件衍生自 GPL-3.0 项目 can-pulse，本仓库同以 GPL-3.0 公开发布，保留原作者署名。</div>
@@ -364,7 +365,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <tr><td>M2</td><td>GitHub 公开仓库（zaininHub/brz-diy）+ 文档上线</td><td><b class="ok">✅ 完成</b>（main 已持续推送，最新 commit 见仓库）</td></tr>
 <tr><td>M3</td><td>上车实测：CAN PID 全通道验证、RaceChrono 圈速计时闭环</td><td>⏳ 卡在手工件：GPS 4 根公对公杜邦线 + ASC T 桥压接（零件已到货）</td></tr>
 <tr><td>M4（可选）</td><td>WiFi 赛道实时直播（ESP-NOW/UDP 转发）、多车对比、外壳 3D 打印</td><td>想法池</td></tr>
-<tr><td>M5</td><td>车内可视化/报警头（微雪 1.46B，UART 有线分板）——独立子项目 <a href="../display/brz-can-display-solution.html">display/ 方案书 v1.0 已定案</a>，车内走线一并迁入</td><td>方案定案，待硬件</td></tr>
+<tr><td>M5</td><td>车内可视化/报警头（微雪 1.46B，UART 有线分板）——独立子项目 <a href="../display/brz-can-display-solution.html">display/ 方案书 v1.2 已定案</a>，车内走线一并迁入</td><td>方案定案，待硬件</td></tr>
 </table>
 
 <!-- ============ 14 ============ -->
@@ -399,6 +400,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 
 <h3 style="margin-top:2em">变更记录</h3>
 <ul style="color:#8b949e;font-size:14px">
+<li><b>v2.5 · 2026-12-04</b>：跨方案口径收口——设备名全文统一 <code>Jackies BRZ</code>（原 §3/§4/§9 残留 BRZ CAN Pulse）；机油传感器「默认 1」纠正为 <b>默认 0</b> 且引脚澄清为本板 GPIO8/9（35/36 是上游 ASL 板）；补「主板无 5V 输出」红线与屏侧 DC-DC 出处；display 子方案版本号对齐 v1.3</li>
 <li><b>v2.4 · 2026-12-04</b>：GPS 实物接线纠正（8P 母座 → 需 4 根公对公杜邦线，非"直插"）；设备名改为 <code>Jackies BRZ</code>；补 NimBLE-Arduino 2.x 安装要求；补 T 桥/取电材料与压接要点（README §2.2–2.4）</li>
 <li><b>v2.3 · 2026-12-02</b>：机油/GPS 模块接入自动识别；TinyGPSPlus 内嵌免装库；esp32 3.3.12 全量编译通过</li>
 <li><b>v2.2 · 2026-12-01</b>：CAN 引脚纠正 GPIO15/16；GPS 方向纠正；ASCII 架构图</li>

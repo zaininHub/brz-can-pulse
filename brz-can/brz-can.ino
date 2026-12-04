@@ -59,7 +59,7 @@ void setup() {
 #endif
 	initCanBus();         // 1. 启动 CAN 控制器（只收不发，绝不会干扰车辆总线，安全）
 	initGps();            // 2. 配置 GPS 模块（五星座同收、每秒 10 次；模块没接则自动按仅 CAN 模式运行）
-	initRaceChronoBle();  // 3. 启动蓝牙广播，设备名 "BRZ CAN Pulse"，等手机来连
+	initRaceChronoBle();  // 3. 启动蓝牙广播，设备名 "Jackies BRZ"（rc_ble.h 的 kDeviceName），等手机来连
 
 	startCanTasks(0);     // 4. 启动 CAN 收帧任务，跑在 CPU 核心 0（参数是核心编号）
 	startGpsTasks(1);     // 5. 启动 GPS 解析任务，跑在 CPU 核心 1（双核各干各的，互不抢）
