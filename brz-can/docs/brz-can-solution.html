@@ -64,6 +64,7 @@
   <a href="#s9">9 · 视频叠加方案（RaceChrono Pro）</a>
   <a href="#s10">10 · 上车安装</a>
   <a href="#s11">11 · 排错手册</a>
+  <a href="#s2b">2.5 · 采购与记账</a>
   <a href="#s12">12 · 风险与注意事项</a>
   <a href="#s13">13 · 后续路线图</a>
   <a href="#s14">14 · 与 AI 协作指南</a>
@@ -78,7 +79,7 @@
 <span class="tag">LC76G GPS 10Hz</span>
 <span class="tag">RaceChrono DIY BLE</span>
 <span class="tag">GR86 / BRZ ZD8</span><br>
-版本 v2.5 · 2026-12-04 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-diy）
+版本 v2.6 · 2026-12-05 · 取代旧方案 brz-can-pulse-solution.html（ASL ESP32-CAN-X2 版） · 固件仓库：本目录（GitHub: zaininHub/brz-diy） · <b>当前进度：固件已烧录，等待 GPS 接线</b>
 </p>
 
 <!-- ============ 1 ============ -->
@@ -87,6 +88,20 @@
 <div class="panel info">
 <b>一句话数据流</b>：CAN 总线(ASC 接口) → 隔离收发器 → TWAI 监听 → 帧缓存 → BLE notify → RaceChrono；
 GPS 卫星 → LC76G → UART@115200 → TinyGPSPlus → BLE notify → RaceChrono。
+</div>
+
+<div class="panel ok">
+<b>当前进度（2026-12-05）</b>
+<table>
+<tr><th style="width:22%">环节</th><th style="width:14%">状态</th><th>说明</th></tr>
+<tr><td>固件移植 + 编译</td><td class="ok">✅ 完成</td><td>esp32 3.3.12 全量编译 666 KB / 31%，两套 BLE 栈都验证过</td></tr>
+<tr><td>BLE → RaceChrono 连通</td><td class="ok">✅ 完成</td><td>三能力（CAN / GPS / Monitor）特征值 0x0001–0x0006 全齐，App 三勾全开可稳定连接并推流（CAN 数据已实测）</td></tr>
+<tr><td>台架自检（不接硬件）</td><td class="ok">✅ 完成</td><td>广播 / 连接 / notify 推流 / 日志系统 / GPS 与机油自动识别，全部通过</td></tr>
+<tr><td>GPS 接线</td><td><b>⏳ 待做</b></td><td>物料已到齐（4 根公对公杜邦线 + IPEX 含天线），接线后上电验 NMEA</td></tr>
+<tr><td>T 桥压接</td><td><b>⏳ 待做</b></td><td>TE 公/母端子各 10、TXL 线四色 32m、SN-01BM 压线钳已到货</td></tr>
+<tr><td>上车实测</td><td><b>⏳ 未开始</b></td><td>依赖上两步</td></tr>
+</table>
+<b>下一步（照做即可）</b>：① GPS 4 根线接好 → 上电 → 串口应出现 <code>GPS module detected</code>；② 拿到户外/窗边等锁星 → RaceChrono 里看 GPS 有没有数据；③ 压 T 桥 20 个端子 → 万用表做通断与 60Ω 验证。
 </div>
 <p><b>为什么改用微雪两件套</b>（对旧方案 ASL ESP32-CAN-X2 + SkyTraq 扩展板）：</p>
 <table>
@@ -133,21 +148,23 @@ GPS 卫星 → LC76G → UART@115200 → TinyGPSPlus → BLE notify → RaceChro
 </ul>
 
 <h3>2.3 整车取电与 CAN：ASC 接口（GazooKazoo）</h3>
-<p>ASC（Active Sound Control）是 ZD8 上用 CAN 数据合成声浪的模块，位于副驾侧、OBD 接头左后方。它对插着一段 16P JST 线束——我们的取电/取信号点。<b>拔掉 ASC 模块不影响车辆行驶</b>（只是没了声浪），因此这个接口非常安全。</p>
+<p>ASC（Active Sound Control）是 ZD8 上用 CAN 数据合成声浪的模块，位于副驾侧、OBD 接头左后方，对插着一段 16P JST 线束。<b>拔掉 ASC 模块不影响车辆行驶</b>（只是没了声浪），因此这个接口是最安全的取电/取信号点。</p>
+<div class="panel warn"><b>8 针实测结果（2026-12-05，用户车上实拔确认）</b>：该插头只有 8 个孔有金属针，两排<b>都从左往右</b>数——
 <table>
-<tr><th>ASC Pin</th><th>信号</th><th>接主板端子</th><th>说明</th></tr>
-<tr><td>4</td><td>CAN_H</td><td>CAN 端子 H</td><td>车身 CAN，500 kbit/s</td></tr>
-<tr><td>12</td><td>CAN_L</td><td>CAN 端子 L</td><td>与 CAN_H 双绞</td></tr>
-<tr><td>11</td><td>+12V ACC</td><td>DC 端子 V+</td><td>钥匙 ON 才有电，自动开关机</td></tr>
-<tr><td>1 / 9</td><td>GND</td><td>DC 端子 V−</td><td>电源地</td></tr>
+<tr><th>位置</th><th>有针孔位</th><th>判断功能</th><th>线色</th><th>接到</th></tr>
+<tr><td>上排</td><td><b>1、3、4</b></td><td>1/3 = 音频（前级进/回）；4 = <b>CAN_H</b></td><td>1 黄、3 橙、4 蓝</td><td>1/3 必须桥通；4 → 蓝线 → CAN H</td></tr>
+<tr><td>下排</td><td><b>9、11、12、15、16</b></td><td>15/16 = 音频；11 = <b>+12V ACC</b>；12 = <b>CAN_L</b>；9 = <b>GND</b></td><td>11 红、12 白、9 黑、15/16 灰绿</td><td>11 → 红线 → V+；12 → 白线 → CAN L；9 → 黑线 → V−；15/16 必须桥通</td></tr>
 </table>
-<div class="panel ok">
-<b>三条铁律</b>：
-① USB-C 与 12V 端子<b>不要同时供电</b>（调试用 USB，上车用 12V）；
-② 板上 120Ω 终端电阻出厂未焊，<b>保持不焊</b>（总线两端已各有 120Ω）；
-③ CAN_H/CAN_L 接反不会烧板（隔离收发器），只是收不到帧——大胆试。
+<span class="fix">保声浪的关键</span>：音频的 1/3/15/16 四根<b>必须原样桥通</b>（T 桥把车辆母座 ↔ 原线束母壳一对一接回去）。只跳 4 根 = 剪断 ASC 音频线，声浪依旧会消失。
 </div>
-
+<p><b>做法：T 桥（对插、可逆、不剪线）</b>——TE HDSCS 系列 16P，两边都压母端子：一端是<b>公壳</b>（插进车上的母座），一端是<b>母壳</b>（原车线束插回来）。中间用 12–14cm 短跳线把两边同号针一对一接通；4 根信号线（4/12/11/9）在跳线中点引出 2 米长线去主板。<b>公壳/母壳、公/母端子的编号对应关系</b>见 README §2.4。</p>
+<div class="panel info"><b>免焊做法（本项目采用）</b>：每个信号用<b>两段独立线</b>——公壳端子 → 2m → 主板螺丝端子；母壳端子 → 2m → <b>同一颗</b>主板螺丝端子。铜丝并拢拧成股后一起插入拧紧，零额外零件、零焊接。物理依据：12V 侧电流 &lt;0.15A（端子 10A / 线 4.2A，余量 60 倍）；螺丝接触电阻 2–5mΩ 与端子本身同量级；螺纹抗振；失效可查。替代做法（WAGO 221-413 三线端子 / 焊接）见 README 第 4 步。</div>
+<div class="panel bad"><b>三条铁律</b>：
+① <b>剥线只剥 3.5–4 mm</b>（不是 10mm）——开口端子压线筒就 3–4mm，剥长了裸铜会蹭到隔壁针孔，CAN_H 与 CAN_L 短路 = 整条总线瘫痪；剥完铜丝刚好落进压线筒中央，绝缘皮落在后面一对翼爪里。
+② <b>12V 绝不接 Pin4 / Pin12</b>；USB-C 与 12V 端子<b>不要同时供电</b>。
+③ 板上 120Ω 终端电阻出厂未焊，<b>保持不焊</b>——车总线两端已各有 120Ω，并联后量公壳 4↔12 应约 <b>60Ω</b>；量到 40Ω 说明板载跳线被短接，必须拆掉。
+</div>
+<p><b>压接工具</b>：必须用<b>四芯开口端子压接钳</b>（本项目用 SN-01BM，0.08–0.5mm² / AWG28–20，约 ¥38）。<b>不能用</b>管型端子钳（如德力西 HSC8，压出四边形方饼）——TE 是开口端子，要压成 B 形：铜丝卷圆 + 绝缘翼抱紧。剥线钳选孔位时按<b>铜束直径</b>：17×0.16 铜束 ≈ 0.8mm，用 <b>20AWG(0.8) 档</b>，用 22AWG(0.6) 档会切断铜丝。</p>
 <h3>2.4 接线示意</h3>
 <pre>
  ┌─────────────── 车 ASC 接口(16P JST) ───────────────┐
@@ -165,6 +182,29 @@ GPS 卫星 → LC76G → UART@115200 → TinyGPSPlus → BLE notify → RaceChro
               │      └───────────────┘        │└────────┘
               └────────── USB-C（仅调试/台架）──┘
 </pre>
+
+<h3 id="s2b">2.5 采购与记账（已花 ¥178）</h3>
+<p>总预算 = 硬件两件 ¥205 + 散件 ¥178 ≈ <b>¥383</b>。下表按「必需 / 建议 / 工具」三档列出，<b>状态</b>列记录实际采购结果。</p>
+<table>
+<tr><th style="width:26%">物料</th><th style="width:30%">规格（关键判据）</th><th>数量</th><th>金额</th><th>状态</th></tr>
+<tr><td>微雪 ESP32-S3-RS485-CAN</td><td>WiFi/BLE 版，16MB Flash + 8MB PSRAM</td><td>1</td><td>¥119</td><td class="ok">✅ 已购</td></tr>
+<tr><td>微雪 LC76G GNSS 模块</td><td>Quectel LC76G，5 星座 10Hz</td><td>1</td><td>¥86</td><td class="ok">✅ 已购</td></tr>
+<tr><td>TE 公壳 1318386-1</td><td>HDSCS 16P 插头壳</td><td>1</td><td>¥5</td><td class="ok">✅ 已购</td></tr>
+<tr><td>TE 母壳 1376106-1</td><td>HDSCS 16P 插座壳</td><td>1</td><td>¥5</td><td class="ok">✅ 已购</td></tr>
+<tr><td>TE 公端子 1376109-1</td><td>TH/.025 压接端子（22–20AWG）</td><td>10</td><td>¥2</td><td class="ok">✅ 已购</td></tr>
+<tr><td>TE 母端子 1-1411552-1</td><td>TH/.025 压接端子（24–20AWG）</td><td>10</td><td>¥2</td><td class="ok">✅ 已购</td></tr>
+<tr><td>TXL 汽车线</td><td>22AWG / 0.35mm² / 17×0.16TS / OD1.70 / 125℃ / 镀锡铜</td><td>四色各 8m</td><td>¥77</td><td class="ok">✅ 已购</td></tr>
+<tr><td>双壁带胶热缩管</td><td>3:1，φ3.2（供货内径 4.0）</td><td>1 盒 130 根</td><td>¥18</td><td class="ok">✅ 已购</td></tr>
+<tr><td>压线钳 SN-01BM</td><td>0.08–0.5mm² 四芯开口端子专用</td><td>1</td><td>¥38</td><td class="ok">✅ 已购</td></tr>
+<tr><td>杜邦线</td><td>2.54mm 公对公 10cm</td><td>4 根</td><td>¥6</td><td class="ok">✅ 已购</td></tr>
+<tr><td>IPEX 延长线（含天线）</td><td>1 代 IPEX 转 SMA + 有源天线</td><td>1 套</td><td>¥15</td><td class="ok">✅ 已购</td></tr>
+<tr><td>剥线钳 / 万用表</td><td>通用剥线钳（22–10AWG）；数字万用表</td><td>各 1</td><td>已有</td><td class="ok">✅ 已有</td></tr>
+<tr><td colspan="3"><b>散件小计</b></td><td><b>¥178</b></td><td></td></tr>
+<tr><td colspan="3"><b>硬件小计（主板 + GPS）</b></td><td><b>¥205</b></td><td></td></tr>
+<tr><td colspan="3"><b>合计</b></td><td><b>¥383</b></td><td></td></tr>
+</table>
+<div class="panel info"><b>没有买、也不需要买</b>：保险取电器、点烟器 USB、WAGO 端子、焊接工具、120Ω 电阻、热熔胶。<b>可选项</b>：绒布胶带 + 尼龙扎带（车内固定约 ¥8）、机油传感器（后续阶段）、显示屏（display 子项目）。</div>
+<p><small>线材有 32m 富余 ≫ 需求 16m（免焊做法每信号 2×2m）；端子 10+10 对 8 针只需 8+8，各余 2 个备用；热缩管 130 根足够全部焊点/线束端头。</small></p>
 
 <!-- ============ 3 ============ -->
 <h2 id="s3">3 · 软件架构</h2>
@@ -346,6 +386,11 @@ I (440) gps_task: Start reading GPS</pre></li>
 <tr><td>RaceChrono 有 GPS 无 CAN</td><td>CAN_H/L 反接或 ASC 线没插实</td><td>H/L 对调；重新对插 ASC 接头听到咔哒</td></tr>
 <tr><td>CAN 有值但都是 0/乱码</td><td>总线波特率不对（不该发生）</td><td>ZD8 车身 CAN 固定 500k；确认没改代码波特率</td></tr>
 <tr><td>上车点烟器/ACC 一断电就丢数据</td><td>正常——Pin11 是 ACC 电</td><td>想要锁车后仍记录需常电改装（不建议）</td></tr>
+<tr><td>压接后端子插不进胶壳 / 插不到底</td><td>铜丝没压进压线筒、或端子插反</td><td>重压（剥 3.5–4mm，铜丝居中，绝缘皮落在后爪）；端子倒刺朝胶壳卡扣方向</td></tr>
+<tr><td>公壳 4↔12 量到 40Ω（不是 60Ω）</td><td>板载 120Ω 跳线被短接</td><td>拆掉跳线，恢复 NC</td></tr>
+<tr><td>CAN 帧时有时无 / 偶发错误帧</td><td>剥线过长裸铜互蹭、端子虚接、H/L 未双绞</td><td>三查：裸铜不外露、端子拉拽 5kg 不脱、H/L 对绞</td></tr>
+<tr><td>GPS 串口无任何字节</td><td>TX/RX 没交叉、VCC 没供上、杜邦线松动</td><td>模块 TX→GPIO2、RX→GPIO1；万用表量 3V3 有 3.3V</td></tr>
+<tr><td>GPS 有 NMEA 但 App 无 GPS 数据</td><td>RaceChrono 设备没勾 GPS 能力</td><td>编辑设备勾上 GPS 后重连（本版特征值已齐）</td></tr>
 <tr><td>板子发烫</td><td>WiFi 没关在空转</td><td>正常工作温度（BLE+双核约 40-50°C）；烫手才异常</td></tr>
 </table>
 
@@ -363,7 +408,7 @@ I (440) gps_task: Start reading GPS</pre></li>
 <tr><th>阶段</th><th>内容</th><th>状态</th></tr>
 <tr><td>M1</td><td>固件移植 + Arduino IDE 编译通过 + 台架 BLE/GPS 验收</td><td><b class="ok">✅ 完成</b>（esp32 3.3.12 全量编译 658KB/30%，BLE→RaceChrono 三能力连通）</td></tr>
 <tr><td>M2</td><td>GitHub 公开仓库（zaininHub/brz-diy）+ 文档上线</td><td><b class="ok">✅ 完成</b>（main 已持续推送，最新 commit 见仓库）</td></tr>
-<tr><td>M3</td><td>上车实测：CAN PID 全通道验证、RaceChrono 圈速计时闭环</td><td>⏳ 卡在手工件：GPS 4 根公对公杜邦线 + ASC T 桥压接（零件已到货）</td></tr>
+<tr><td>M3</td><td>GPS 接线 + T 桥压接 + 上车实测（CAN 全通道、圈速闭环）</td><td>⏳ <b>物料全部到齐</b>：GPS 4 根 DuPont + IPEX 天线 + TE 端子 20 + TXL 线 + 压线钳；待动手</td></tr>
 <tr><td>M4（可选）</td><td>WiFi 赛道实时直播（ESP-NOW/UDP 转发）、多车对比、外壳 3D 打印</td><td>想法池</td></tr>
 <tr><td>M5</td><td>车内可视化/报警头（微雪 1.46B，UART 有线分板）——独立子项目 <a href="../display/brz-can-display-solution.html">display/ 方案书 v1.3 已定案</a>，车内走线一并迁入</td><td>方案定案，待硬件</td></tr>
 </table>
@@ -400,13 +445,14 @@ I (440) gps_task: Start reading GPS</pre></li>
 
 <h3 style="margin-top:2em">变更记录</h3>
 <ul style="color:#8b949e;font-size:14px">
+<li><b>v2.6 · 2026-12-05</b>：新增「当前进度」面板与 §2.5 采购记账（累计 ¥383 = 硬件 ¥205 + 散件 ¥178）；§2.3 按 <b>8 针实测</b>重写（上排 1/3/4、下排 9/11/12/15/16，双排均左起），补 T 桥做法、免焊做法 A、剥线 3.5–4mm 铁律、压线钳选型（四芯开口端子钳，不可用管型钳）；排错补 6 行</li>
 <li><b>v2.5 · 2026-12-04</b>：跨方案口径收口——设备名全文统一 <code>Jackies BRZ</code>（原 §3/§4/§9 残留 BRZ CAN Pulse）；机油传感器「默认 1」纠正为 <b>默认 0</b> 且引脚澄清为本板 GPIO8/9（35/36 是上游 ASL 板）；补「主板无 5V 输出」红线与屏侧 DC-DC 出处；display 子方案版本号对齐 v1.3</li>
 <li><b>v2.4 · 2026-12-04</b>：GPS 实物接线纠正（8P 母座 → 需 4 根公对公杜邦线，非"直插"）；设备名改为 <code>Jackies BRZ</code>；补 NimBLE-Arduino 2.x 安装要求；补 T 桥/取电材料与压接要点（README §2.2–2.4）</li>
 <li><b>v2.3 · 2026-12-02</b>：机油/GPS 模块接入自动识别；TinyGPSPlus 内嵌免装库；esp32 3.3.12 全量编译通过</li>
 <li><b>v2.2 · 2026-12-01</b>：CAN 引脚纠正 GPIO15/16；GPS 方向纠正；ASCII 架构图</li>
 <li><b>v2.1 · 2026-11-30</b>：从 ASL ESP32-CAN-X2 方案整体迁移到微雪两件套</li>
 </ul>
-<p class="sub" style="margin-top:3em">文档版本 <b>v2.4</b> · 2026-12-04 更新（GPS 实物接线/设备名/NimBLE 库要求纠正） · 固件 GPL-3.0 · 方案书随仓库更新</p>
+<p class="sub" style="margin-top:3em">文档版本 <b>v2.6</b> · 2026-12-05 更新（进度面板 / 采购记账 / ASC 8 针实测 / 免焊做法） · 固件 GPL-3.0 · 方案书随仓库更新</p>
 </main>
 </div>
 </body>
